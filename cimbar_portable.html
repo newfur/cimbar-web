@@ -2063,12 +2063,12 @@
       background: var(--accent-purple);
     }
 
-    /* Camera Viewfinder (perfectly matching dynamic barcode canvas area and style) */
+    /* Camera Viewfinder (clean video viewport without child overlay repaints) */
     #container {
       position: fixed;
       top: calc(50% + 5px);
       left: 50%;
-      transform: translate(-50%, -50%) translateZ(0);
+      transform: translate(-50%, -50%);
       width: min(calc(100vw - 40px), calc(100vh - 180px));
       width: min(calc(100vw - 40px), calc(100dvh - 180px));
       height: min(calc(100vw - 40px), calc(100vh - 180px));
@@ -2076,21 +2076,32 @@
       aspect-ratio: 1 / 1;
       border-radius: 16px;
       overflow: hidden;
-      border: 3px solid var(--glass-border);
-      box-shadow: 0 20px 60px rgba(124, 58, 237, 0.15);
       z-index: 2;
       background: #000;
-      contain: strict;
-      will-change: transform;
-      backface-visibility: hidden;
     }
 
     video {
       height: 100%;
       width: 100%;
       object-fit: cover;
-      transform: translateZ(0);
-      backface-visibility: hidden;
+    }
+
+    /* Independent Viewfinder Target Overlay (isolated from video surface to prevent DComp swapchain flicker) */
+    #viewfinder-overlay {
+      position: fixed;
+      top: calc(50% + 5px);
+      left: 50%;
+      transform: translate(-50%, -50%);
+      width: min(calc(100vw - 40px), calc(100vh - 180px));
+      width: min(calc(100vw - 40px), calc(100dvh - 180px));
+      height: min(calc(100vw - 40px), calc(100vh - 180px));
+      height: min(calc(100vw - 40px), calc(100dvh - 180px));
+      aspect-ratio: 1 / 1;
+      border-radius: 16px;
+      border: 3px solid var(--glass-border);
+      box-shadow: 0 20px 60px rgba(124, 58, 237, 0.15);
+      z-index: 5;
+      pointer-events: none;
     }
 
     /* Target overlay corner crosshairs */
@@ -2101,11 +2112,14 @@
       z-index: 10;
       border: 4px solid rgba(255, 255, 255, 0.45);
       pointer-events: none;
+      transition: border-color 0.25s ease;
     }
 
     /* Top Right Corner */
     #crosshair1 {
       position: absolute;
+      top: 0;
+      right: 0;
       border-left: none !important;
       border-bottom: none !important;
       border-top-right-radius: 12px;
@@ -2114,6 +2128,8 @@
     /* Bottom Left Corner */
     #crosshair2 {
       position: absolute;
+      bottom: 0;
+      left: 0;
       border-right: none !important;
       border-top: none !important;
       border-bottom-left-radius: 12px;
@@ -2407,7 +2423,7 @@
       position: fixed;
       bottom: calc(max(16px, env(safe-area-inset-bottom)) + 52px);
       left: 50%;
-      transform: translateX(-50%) translateZ(0);
+      transform: translateX(-50%);
       width: min(calc(100vw - 40px), calc(100vh - 180px));
       width: min(calc(100vw - 40px), calc(100dvh - 180px));
       z-index: 25;
@@ -2415,8 +2431,6 @@
       flex-direction: column;
       gap: 6px;
       pointer-events: none;
-      contain: layout paint;
-      will-change: transform;
     }
 
     .progress {
@@ -2427,7 +2441,6 @@
       border-radius: 999px;
       width: 0;
       max-width: 100%;
-      transform: translateZ(0);
     }
 
     /* Focus Ring style for camera manual refocus */
@@ -3247,15 +3260,15 @@
           <div class="preset-cards">
             <div id="preset-std" class="preset-card active" onclick="Main.applyPreset('std')">
               <div class="preset-header">
-                <span class="preset-title" data-i18n="send_preset_std">常规极速 (B · 20 FPS · ~150 KB/s)</span>
+                <span class="preset-title" data-i18n="send_preset_std">常规极速 (B · 15 FPS · ~110 KB/s)</span>
               </div>
             </div>
             <div id="preset-robust" class="preset-card" onclick="Main.applyPreset('robust')">
               <div class="preset-header">
-                <span class="preset-title" data-i18n="send_preset_robust">强容错模式 (Bu · 20 FPS)</span>
+                <span class="preset-title" data-i18n="send_preset_robust">强容错模式 (Bu · 10 FPS)</span>
                 <span class="preset-badge" data-i18n="send_preset_robust_badge">电脑镜头友好</span>
               </div>
-              <div class="preset-desc" data-i18n="send_preset_robust_desc">专为低素质电脑摄像头优化：大方块 Bu 稀疏矩阵 + 20 FPS 高速传输，高识别率与传输速度兼备。</div>
+              <div class="preset-desc" data-i18n="send_preset_robust_desc">专为低素质电脑摄像头优化：大方块 Bu 稀疏矩阵 + 10 FPS 适中帧率，抗运动模糊与撕裂，极高识别率。</div>
             </div>
           </div>
         </li>
@@ -3271,9 +3284,9 @@
         <li>
           <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:0.5rem;">
             <h4 style="margin:0;" data-i18n="send_fps">发送帧率 (FPS)</h4>
-            <span id="fps-val" style="font-size:0.85rem; font-weight:700; color:var(--accent-purple);">20 FPS</span>
+            <span id="fps-val" style="font-size:0.85rem; font-weight:700; color:var(--accent-purple);">15 FPS</span>
           </div>
-          <input id="fps-range" type="range" class="range" min="5" max="20" step="1" value="20" oninput="Main.setFPS(this.value)" onchange="Main.setFPS(this.value)" />
+          <input id="fps-range" type="range" class="range" min="5" max="20" step="1" value="15" oninput="Main.setFPS(this.value)" onchange="Main.setFPS(this.value)" />
         </li>
         <li class="small-link"><a href="javascript:void(0)" onclick="Main.toggleFullscreen()" data-i18n="fullscreen">全屏展示模式</a></li>
         <li class="small" style="margin-top:auto; text-align:center; padding-top:1rem; border-top:1px solid var(--glass-border);">
@@ -3307,10 +3320,12 @@
   <div class="glow-sphere glow-cyan"></div>
   <div class="glow-sphere glow-purple"></div>
 
-  <!-- Camera Stream Viewfinder -->
+  <!-- Camera Stream Viewfinder (clean video viewport) -->
   <div id="container">
     <video id="video" autoplay="true" playsinline="true" muted="true"></video>
-    <!-- Target bracket overlay corner points inside container -->
+  </div>
+  <!-- Independent Target Overlay (separate compositing layer) -->
+  <div id="viewfinder-overlay">
     <div id="crosshair1" class="crosshairs"></div>
     <div id="crosshair2" class="crosshairs"></div>
   </div>
@@ -14259,10 +14274,10 @@ const i18nDict = {
         "send_qr_fs_hint": "Click anywhere or press ESC to exit fullscreen",
 
         "send_preset": "Preset Profile",
-        "send_preset_std": "Max Speed (B · 20 FPS · ~150 KB/s)",
-        "send_preset_robust": "Robust Mode (Bu · 20 FPS)",
+        "send_preset_std": "Max Speed (B · 15 FPS · ~110 KB/s)",
+        "send_preset_robust": "Robust Mode (Bu · 10 FPS)",
         "send_preset_robust_badge": "PC Camera Friendly",
-        "send_preset_robust_desc": "Optimized for poor PC webcams: sparse large-cell Bu matrix + 20 FPS high speed for maximum recognition and throughput.",
+        "send_preset_robust_desc": "Optimized for poor PC webcams: sparse large-cell Bu matrix + 10 FPS to eliminate motion blur and maximize recognition.",
         "recv_mode": "Mode",
         "recv_mode_auto": "Auto",
         "recv_mode_title": "Decode Mode",
@@ -14365,10 +14380,10 @@ const i18nDict = {
         "send_qr_fs_hint": "点击任意位置或按 ESC 退出全屏",
 
         "send_preset": "预设场景",
-        "send_preset_std": "常规极速 (B · 20 FPS · ~150 KB/s)",
-        "send_preset_robust": "强容错模式 (Bu · 20 FPS)",
+        "send_preset_std": "常规极速 (B · 15 FPS · ~110 KB/s)",
+        "send_preset_robust": "强容错模式 (Bu · 10 FPS)",
         "send_preset_robust_badge": "电脑镜头友好",
-        "send_preset_robust_desc": "专为低素质电脑摄像头优化：大方块 Bu 稀疏矩阵 + 20 FPS 高速传输，高识别率与传输速度兼备。",
+        "send_preset_robust_desc": "专为低素质电脑摄像头优化：大方块 Bu 稀疏矩阵 + 10 FPS 适中帧率，抗运动模糊与撕裂，极高识别率。",
         "recv_mode": "模式",
         "recv_mode_auto": "自动",
         "recv_mode_title": "解码模式设定",
@@ -14524,7 +14539,7 @@ var Send = function () {
   var _canvas = undefined; // set by init
 
   // configurable
-  var _interval = 50;
+  var _interval = 66;
   var _colorBalance = false;
 
   // internal
@@ -15217,7 +15232,7 @@ var Main = function () {
         console.log("main thread impl");
         Send.init_window(canvas);
         Main.setMode('B');
-        Main.setFPS(20);
+        Main.setFPS(15);
         Send.nextFrame();
         return;
       }
@@ -15252,7 +15267,7 @@ var Main = function () {
       }
 
       Main.setMode('B');
-      Main.setFPS(20);
+      Main.setFPS(15);
       _ww.postMessage({ fun: 'nextFrame', args: [] });
     },
 
@@ -15428,10 +15443,10 @@ var Main = function () {
     applyPreset: function (preset) {
       if (preset === 'robust') {
         Main.setMode('Bu');
-        Main.setFPS(20);
+        Main.setFPS(10);
       } else {
         Main.setMode('B');
-        Main.setFPS(20);
+        Main.setFPS(15);
       }
       Main.updatePresetUI(preset);
     },
@@ -15505,9 +15520,9 @@ var Main = function () {
       }
 
       // Sync preset state
-      if (mode_str === "Bu" && Main._currentFPS == 20) {
+      if (mode_str === "Bu" && Main._currentFPS == 10) {
         Main.updatePresetUI('robust');
-      } else if (mode_str === "B" && (Main._currentFPS == 20 || !Main._currentFPS)) {
+      } else if (mode_str === "B" && (Main._currentFPS == 15 || !Main._currentFPS)) {
         Main.updatePresetUI('std');
       } else {
         Main.updatePresetUI('custom');
@@ -15538,9 +15553,9 @@ var Main = function () {
       }
 
       // Sync preset state
-      if (Main._currentModeStr === "Bu" && val == 20) {
+      if (Main._currentModeStr === "Bu" && val == 10) {
         Main.updatePresetUI('robust');
-      } else if (Main._currentModeStr === "B" && val == 20) {
+      } else if (Main._currentModeStr === "B" && val == 15) {
         Main.updatePresetUI('std');
       } else {
         Main.updatePresetUI('custom');
@@ -15735,7 +15750,6 @@ window.addEventListener('resize', () => {
 
       //console.log('sink decode ' + fountBuff); //TODO: base64?
       var res = Module._cimbard_fountain_decode(fountBuff.byteOffset, buff.length);
-      console.log("on decode got res " + res);
 
       const report = Sink.get_report();
       if (Array.isArray(report)) {
@@ -15965,21 +15979,13 @@ var Recv = function () {
   }
 
   function _updateCrosshairPositions() {
-    // try to make the crosshairs square
-    const rect = _video.getBoundingClientRect();
-    const w = rect.width;
-    const h = rect.height;
-    const dim = Math.min(w, h);
-    const offsetX = (w - dim) / 2;
-    const offsetY = (h - dim) / 2;
-
     var xh1 = document.getElementById("crosshair1");
     var xh2 = document.getElementById("crosshair2");
     if (xh1 && xh2) {
-      xh1.style.top = offsetY + "px";
-      xh1.style.right = offsetX + "px";
-      xh2.style.bottom = offsetY + "px";
-      xh2.style.left = offsetX + "px";
+      xh1.style.top = "0px";
+      xh1.style.right = "0px";
+      xh2.style.bottom = "0px";
+      xh2.style.left = "0px";
     }
   }
 
@@ -16410,7 +16416,7 @@ var Recv = function () {
       Recv.update_visual_state();
       Recv.watch_for_camera_pause();
 
-      const modeVals = [67, 68, 66, 129, 4];
+      const modeVals = [68, 66, 68, 67, 4];
 
       if (_framesInFlight > 30) {
         _requestVideoFrame(Recv.on_frame);
@@ -16527,9 +16533,9 @@ var Recv = function () {
     },
 
     render_progress: function (report) {
-      console.log("progress!!!!" + report);
       Recv.set_HTML("tdec", "progress " + report);
       const progress_container = document.getElementById('progress_bars');
+      if (!progress_container) return;
       const query = '#progress_bars > div[class="progress"]';
       const prev = document.querySelectorAll(query);
 
@@ -16547,12 +16553,11 @@ var Recv = function () {
       }
 
       const current = document.querySelectorAll(query);
-      if (current) {
-        console.log(current.length);
-      }
       for (var i = 0; i < report.length; i++) {
-        console.log(report[i] * 100 + "%");
-        current[i].style.width = report[i] * 100 + "%";
+        const pctStr = (Math.round(report[i] * 1000) / 10) + "%";
+        if (current[i] && current[i].style.width !== pctStr) {
+          current[i].style.width = pctStr;
+        }
       }
     },
 
@@ -16622,7 +16627,7 @@ var Recv = function () {
         }
         Recv.update_mode_ui(_userMode == 0 ? "Auto" : (modeToString[_mode] || "Auto"));
       } else {
-        if (_userMode == 0) {
+        if (_userMode == 0 && _mode !== modeVal) {
           _mode = modeVal;
           if (_mode > 0) {
             Module._cimbard_configure_decode(_mode);

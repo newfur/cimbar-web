@@ -38,7 +38,6 @@ var Sink = function () {
 
       //console.log('sink decode ' + fountBuff); //TODO: base64?
       var res = Module._cimbard_fountain_decode(fountBuff.byteOffset, buff.length);
-      console.log("on decode got res " + res);
 
       const report = Sink.get_report();
       if (Array.isArray(report)) {
@@ -240,21 +239,13 @@ var Recv = function () {
   }
 
   function _updateCrosshairPositions() {
-    // try to make the crosshairs square
-    const rect = _video.getBoundingClientRect();
-    const w = rect.width;
-    const h = rect.height;
-    const dim = Math.min(w, h);
-    const offsetX = (w - dim) / 2;
-    const offsetY = (h - dim) / 2;
-
     var xh1 = document.getElementById("crosshair1");
     var xh2 = document.getElementById("crosshair2");
     if (xh1 && xh2) {
-      xh1.style.top = offsetY + "px";
-      xh1.style.right = offsetX + "px";
-      xh2.style.bottom = offsetY + "px";
-      xh2.style.left = offsetX + "px";
+      xh1.style.top = "0px";
+      xh1.style.right = "0px";
+      xh2.style.bottom = "0px";
+      xh2.style.left = "0px";
     }
   }
 
@@ -679,7 +670,7 @@ var Recv = function () {
       Recv.update_visual_state();
       Recv.watch_for_camera_pause();
 
-      const modeVals = [67, 68, 66, 129, 4];
+      const modeVals = [68, 66, 68, 67, 4];
 
       if (_framesInFlight > 30) {
         _requestVideoFrame(Recv.on_frame);
@@ -796,9 +787,9 @@ var Recv = function () {
     },
 
     render_progress: function (report) {
-      console.log("progress!!!!" + report);
       Recv.set_HTML("tdec", "progress " + report);
       const progress_container = document.getElementById('progress_bars');
+      if (!progress_container) return;
       const query = '#progress_bars > div[class="progress"]';
       const prev = document.querySelectorAll(query);
 
@@ -816,12 +807,11 @@ var Recv = function () {
       }
 
       const current = document.querySelectorAll(query);
-      if (current) {
-        console.log(current.length);
-      }
       for (var i = 0; i < report.length; i++) {
-        console.log(report[i] * 100 + "%");
-        current[i].style.width = report[i] * 100 + "%";
+        const pctStr = (Math.round(report[i] * 1000) / 10) + "%";
+        if (current[i] && current[i].style.width !== pctStr) {
+          current[i].style.width = pctStr;
+        }
       }
     },
 
@@ -891,7 +881,7 @@ var Recv = function () {
         }
         Recv.update_mode_ui(_userMode == 0 ? "Auto" : (modeToString[_mode] || "Auto"));
       } else {
-        if (_userMode == 0) {
+        if (_userMode == 0 && _mode !== modeVal) {
           _mode = modeVal;
           if (_mode > 0) {
             Module._cimbard_configure_decode(_mode);

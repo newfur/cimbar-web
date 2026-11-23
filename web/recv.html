@@ -57,12 +57,12 @@
       background: var(--accent-purple);
     }
 
-    /* Camera Viewfinder (perfectly matching dynamic barcode canvas area and style) */
+    /* Camera Viewfinder (clean video viewport without child overlay repaints) */
     #container {
       position: fixed;
       top: calc(50% + 5px);
       left: 50%;
-      transform: translate(-50%, -50%) translateZ(0);
+      transform: translate(-50%, -50%);
       width: min(calc(100vw - 40px), calc(100vh - 180px));
       width: min(calc(100vw - 40px), calc(100dvh - 180px));
       height: min(calc(100vw - 40px), calc(100vh - 180px));
@@ -70,21 +70,32 @@
       aspect-ratio: 1 / 1;
       border-radius: 16px;
       overflow: hidden;
-      border: 3px solid var(--glass-border);
-      box-shadow: 0 20px 60px rgba(124, 58, 237, 0.15);
       z-index: 2;
       background: #000;
-      contain: strict;
-      will-change: transform;
-      backface-visibility: hidden;
     }
 
     video {
       height: 100%;
       width: 100%;
       object-fit: cover;
-      transform: translateZ(0);
-      backface-visibility: hidden;
+    }
+
+    /* Independent Viewfinder Target Overlay (isolated from video surface to prevent DComp swapchain flicker) */
+    #viewfinder-overlay {
+      position: fixed;
+      top: calc(50% + 5px);
+      left: 50%;
+      transform: translate(-50%, -50%);
+      width: min(calc(100vw - 40px), calc(100vh - 180px));
+      width: min(calc(100vw - 40px), calc(100dvh - 180px));
+      height: min(calc(100vw - 40px), calc(100vh - 180px));
+      height: min(calc(100vw - 40px), calc(100dvh - 180px));
+      aspect-ratio: 1 / 1;
+      border-radius: 16px;
+      border: 3px solid var(--glass-border);
+      box-shadow: 0 20px 60px rgba(124, 58, 237, 0.15);
+      z-index: 5;
+      pointer-events: none;
     }
 
     /* Target overlay corner crosshairs */
@@ -95,11 +106,14 @@
       z-index: 10;
       border: 4px solid rgba(255, 255, 255, 0.45);
       pointer-events: none;
+      transition: border-color 0.25s ease;
     }
 
     /* Top Right Corner */
     #crosshair1 {
       position: absolute;
+      top: 0;
+      right: 0;
       border-left: none !important;
       border-bottom: none !important;
       border-top-right-radius: 12px;
@@ -108,6 +122,8 @@
     /* Bottom Left Corner */
     #crosshair2 {
       position: absolute;
+      bottom: 0;
+      left: 0;
       border-right: none !important;
       border-top: none !important;
       border-bottom-left-radius: 12px;
@@ -401,7 +417,7 @@
       position: fixed;
       bottom: calc(max(16px, env(safe-area-inset-bottom)) + 52px);
       left: 50%;
-      transform: translateX(-50%) translateZ(0);
+      transform: translateX(-50%);
       width: min(calc(100vw - 40px), calc(100vh - 180px));
       width: min(calc(100vw - 40px), calc(100dvh - 180px));
       z-index: 25;
@@ -409,8 +425,6 @@
       flex-direction: column;
       gap: 6px;
       pointer-events: none;
-      contain: layout paint;
-      will-change: transform;
     }
 
     .progress {
@@ -421,7 +435,6 @@
       border-radius: 999px;
       width: 0;
       max-width: 100%;
-      transform: translateZ(0);
     }
 
     /* Focus Ring style for camera manual refocus */
@@ -891,10 +904,12 @@
   <div class="glow-sphere glow-cyan"></div>
   <div class="glow-sphere glow-purple"></div>
 
-  <!-- Camera Stream Viewfinder -->
+  <!-- Camera Stream Viewfinder (clean video viewport) -->
   <div id="container">
     <video id="video" autoplay="true" playsinline="true" muted="true"></video>
-    <!-- Target bracket overlay corner points inside container -->
+  </div>
+  <!-- Independent Target Overlay (separate compositing layer) -->
+  <div id="viewfinder-overlay">
     <div id="crosshair1" class="crosshairs"></div>
     <div id="crosshair2" class="crosshairs"></div>
   </div>

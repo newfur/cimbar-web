@@ -465,7 +465,7 @@ var Main = function () {
         console.log("main thread impl");
         Send.init_window(canvas);
         Main.setMode('B');
-        Main.setFPS(20);
+        Main.setFPS(15);
         Send.nextFrame();
         return;
       }
@@ -500,7 +500,7 @@ var Main = function () {
       }
 
       Main.setMode('B');
-      Main.setFPS(20);
+      Main.setFPS(15);
       _ww.postMessage({ fun: 'nextFrame', args: [] });
     },
 
@@ -676,10 +676,10 @@ var Main = function () {
     applyPreset: function (preset) {
       if (preset === 'robust') {
         Main.setMode('Bu');
-        Main.setFPS(20);
+        Main.setFPS(10);
       } else {
         Main.setMode('B');
-        Main.setFPS(20);
+        Main.setFPS(15);
       }
       Main.updatePresetUI(preset);
     },
@@ -753,9 +753,9 @@ var Main = function () {
       }
 
       // Sync preset state
-      if (mode_str === "Bu" && Main._currentFPS == 20) {
+      if (mode_str === "Bu" && Main._currentFPS == 10) {
         Main.updatePresetUI('robust');
-      } else if (mode_str === "B" && (Main._currentFPS == 20 || !Main._currentFPS)) {
+      } else if (mode_str === "B" && (Main._currentFPS == 15 || !Main._currentFPS)) {
         Main.updatePresetUI('std');
       } else {
         Main.updatePresetUI('custom');
@@ -786,9 +786,9 @@ var Main = function () {
       }
 
       // Sync preset state
-      if (Main._currentModeStr === "Bu" && val == 20) {
+      if (Main._currentModeStr === "Bu" && val == 10) {
         Main.updatePresetUI('robust');
-      } else if (Main._currentModeStr === "B" && val == 20) {
+      } else if (Main._currentModeStr === "B" && val == 15) {
         Main.updatePresetUI('std');
       } else {
         Main.updatePresetUI('custom');
