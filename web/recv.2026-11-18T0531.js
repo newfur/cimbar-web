@@ -144,6 +144,7 @@ var Recv = function () {
   var _qrCanvas = null;
   var _qrCtx = null;
   var _qrBackgroundTimer = null;
+  var _currentVisualState = 'idle';
 
   // Initialize BarcodeDetector for native fast QR decoding if supported
   if ('BarcodeDetector' in window) {
@@ -275,12 +276,18 @@ var Recv = function () {
 
     frames_in_flight_incr: function () {
       _framesInFlight += 1;
-      document.getElementById('framesInFlight').innerHTML = _framesInFlight;
+      var dbg = document.getElementById('debug_menu');
+      if (dbg && dbg.classList.contains('visible')) {
+        document.getElementById('framesInFlight').innerHTML = _framesInFlight;
+      }
     },
 
     frames_in_flight_decr: function () {
       _framesInFlight -= 1;
-      document.getElementById('framesInFlight').innerHTML = _framesInFlight;
+      var dbg = document.getElementById('debug_menu');
+      if (dbg && dbg.classList.contains('visible')) {
+        document.getElementById('framesInFlight').innerHTML = _framesInFlight;
+      }
     },
 
     init_ww: function (num_workers) {
@@ -754,21 +761,33 @@ var Recv = function () {
     },
 
     update_visual_state: function () {
+      let newState = 'idle';
+      if (_recentDecode > 0 && _recentDecode + 30 > _counter) {
+        newState = 'active';
+      } else if (_recentExtract > 0 && _recentExtract + 30 > _counter) {
+        newState = 'scanning';
+      }
+
+      if (newState === _currentVisualState) {
+        return;
+      }
+      _currentVisualState = newState;
+
       var xh1 = document.getElementById("crosshair1");
       var xh2 = document.getElementById("crosshair2");
-      if (_recentDecode > 0 && _recentDecode + 30 > _counter) {
+      if (!xh1 || !xh2) return;
+
+      if (newState === 'active') {
         xh1.classList.add("active_xhairs");
         xh1.classList.remove("scanning_xhairs");
         xh2.classList.add("active_xhairs");
         xh2.classList.remove("scanning_xhairs");
-      }
-      else if (_recentExtract > 0 && _recentExtract + 30 > _counter) {
+      } else if (newState === 'scanning') {
         xh1.classList.add("scanning_xhairs");
         xh1.classList.remove("active_xhairs");
         xh2.classList.add("scanning_xhairs");
         xh2.classList.remove("active_xhairs");
-      }
-      else {
+      } else {
         xh1.classList.remove("active_xhairs");
         xh1.classList.remove("scanning_xhairs");
         xh2.classList.remove("active_xhairs");
@@ -1311,8 +1330,19 @@ var Recv = function () {
     },
 
     set_HTML: function (id, msg, only_if_unset) {
+      // If updating a worker debug status box while debug panel is hidden, skip to avoid GPU/DOM paint overhead
+      if (/^t\d+$/.test(id) || id === 'errorbox') {
+        const dbg = document.getElementById('debug_menu');
+        if (!dbg || !dbg.classList.contains('visible')) {
+          return;
+        }
+      }
       const elem = document.getElementById(id);
+      if (!elem) return;
       if (only_if_unset && elem.innerHTML) {
+        return;
+      }
+      if (elem.innerHTML === msg) {
         return;
       }
       elem.innerHTML = msg;
