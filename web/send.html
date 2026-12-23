@@ -352,40 +352,43 @@
       box-shadow: 0 2px 8px rgba(124, 58, 237, 0.12);
     }
 
-    /* Dual-Card Static QR Hub Layout (widescreen-optimized with Chrome 65+ fallback via @supports) */
+    /* Dual-Card Static QR Hub Layout: compact text input on left, extra-large scannable QR image on right */
     :root {
-      --qr-card-pad-h: 1.25rem;
-      --qr-card-pad-v: 1.05rem;
-      --qr-card-gap: 1.5rem;
+      --qr-card-pad-h: 1rem;
+      --qr-card-pad-v: 0.85rem;
+      --qr-card-gap: 1.25rem;
     }
 
     #text-card {
-      --qr-card-size: 460px;
-      width: calc(100vw - 64px);
-      max-width: 1480px;
+      --qr-card-size: 540px;
+      --qr-input-width: 340px;
+      width: auto;
+      max-width: calc(100vw - 48px);
       display: grid;
-      grid-template-columns: minmax(0, 1fr) auto;
+      grid-template-columns: var(--qr-input-width) auto;
       grid-gap: var(--qr-card-gap);
       gap: var(--qr-card-gap);
       margin: auto;
       z-index: 2;
       box-sizing: border-box;
       align-items: stretch;
+      justify-content: center;
       transition: max-width 0.25s ease;
     }
 
     @supports (width: clamp(1px, 2px, 3px)) {
       :root {
-        --qr-card-pad-h: clamp(1rem, 1.4vw, 1.5rem);
-        --qr-card-pad-v: clamp(0.85rem, 1.2vh, 1.25rem);
-        --qr-card-gap: clamp(1rem, 1.6vw, 1.75rem);
+        --qr-card-pad-h: clamp(0.85rem, 1.1vw, 1.2rem);
+        --qr-card-pad-v: clamp(0.75rem, 1vh, 1rem);
+        --qr-card-gap: clamp(0.9rem, 1.4vw, 1.5rem);
       }
 
       #text-card {
-        --qr-card-size: clamp(260px, min(calc(46vw - 40px), calc(100vh - 245px)), 740px);
-        --qr-card-size: clamp(260px, min(calc(46vw - 40px), calc(100dvh - 245px)), 740px);
-        width: min(1760px, calc(100vw - 64px));
-        max-width: 1760px;
+        --qr-input-width: clamp(270px, 25vw, 400px);
+        --qr-card-size: clamp(320px, min(calc(68vw - 80px), calc(100vh - 205px)), 860px);
+        --qr-card-size: clamp(320px, min(calc(68vw - 80px), calc(100dvh - 205px)), 860px);
+        width: fit-content;
+        max-width: calc(100vw - 40px);
       }
     }
 
@@ -415,8 +418,8 @@
       display: flex;
       flex-direction: row;
       align-items: center;
-      gap: 12px;
-      margin-bottom: 0.7rem;
+      gap: 10px;
+      margin-bottom: 0.5rem;
       width: 100%;
       text-align: left;
     }
@@ -604,11 +607,11 @@
       box-shadow: 0 4px 12px rgba(124, 58, 237, 0.35);
     }
 
-    /* Large 1:1 Square QR Preview Box (fills viewport height cleanly on widescreen) */
+    /* Large 1:1 Square QR Preview Box (maximum scannable size on desktop) */
     .qr-display-inner {
       background: #ffffff;
-      padding: 10px;
-      padding: clamp(8px, 1.2vw, 14px);
+      padding: 8px;
+      padding: clamp(6px, 0.9vw, 12px);
       border-radius: 18px;
       box-shadow: 0 10px 30px rgba(0, 0, 0, 0.06);
       display: flex;
@@ -619,7 +622,7 @@
       height: var(--qr-card-size);
       max-width: 100%;
       aspect-ratio: 1 / 1;
-      min-height: 220px;
+      min-height: 240px;
       box-sizing: border-box;
       margin: 0 auto;
       transition: all 0.2s ease;
@@ -668,7 +671,7 @@
       justify-content: space-between;
       width: var(--qr-card-size);
       max-width: 100%;
-      margin: 0.7rem auto 0 auto;
+      margin: 0.55rem auto 0 auto;
       box-sizing: border-box;
     }
 

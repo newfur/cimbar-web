@@ -38,6 +38,8 @@ var Sink = function () {
 
       //console.log('sink decode ' + fountBuff); //TODO: base64?
       var res = Module._cimbard_fountain_decode(fountBuff.byteOffset, buff.length);
+      // MUST read getTempRet0() immediately before any other WASM calls (e.g. get_report) can overwrite it
+      var high32 = (typeof res !== 'bigint' && typeof Module.getTempRet0 === 'function') ? Module.getTempRet0() : 0;
 
       const report = Sink.get_report();
       if (Array.isArray(report)) {
@@ -55,7 +57,6 @@ var Sink = function () {
           res32t = Number(res & window.BigInt(0xFFFFFFFF));
         }
       } else {
-        var high32 = (typeof Module.getTempRet0 === 'function') ? Module.getTempRet0() : 0;
         if (high32 >= 0 && (high32 > 0 || (res >>> 0) > 0)) {
           isComplete = true;
           res32t = (res >>> 0);
@@ -128,8 +129,6 @@ var Recv = function () {
   var _rafFallbackId = undefined;
 
   var _video = undefined;
-  var _previewCanvas = null;
-  var _previewCtx = null;
   var _captureCanvas = null;
   var _captureCtx = null;
   var _cameraAcquiring = false;
@@ -137,7 +136,7 @@ var Recv = function () {
   var _currentCameraIndex = 0;
   var _currentDeviceId = undefined;
   var _workers = [];
-  var _workerBusy = [];
+  var _workerInFlight = [];
   var _workerReadyFlags = [];
   var _workerDispatchTime = [];
   var _nextWorker = 0;
@@ -247,53 +246,6 @@ var Recv = function () {
     }
   }
 
-  function _drawPreviewFrame() {
-    if (!_video || _video.readyState < 2 || !_video.videoWidth || !_video.videoHeight) return;
-    if (!_previewCanvas || !document.contains(_previewCanvas)) {
-      _previewCanvas = document.getElementById('video-preview');
-      _previewCtx = _previewCanvas ? _previewCanvas.getContext('2d', { alpha: false }) : null;
-    }
-    if (!_previewCanvas || !_previewCtx) return;
-
-    const container = document.getElementById('container');
-    const rect = container ? container.getBoundingClientRect() : _previewCanvas.getBoundingClientRect();
-    const cssW = Math.max(1, Math.round(rect.width || 400));
-    const cssH = Math.max(1, Math.round(rect.height || 400));
-    const dpr = Math.min(window.devicePixelRatio || 1, 2);
-    const targetW = Math.min(960, Math.round(cssW * dpr));
-    const targetH = Math.min(960, Math.round(cssH * dpr));
-
-    if (_previewCanvas.width !== targetW || _previewCanvas.height !== targetH) {
-      _previewCanvas.width = targetW;
-      _previewCanvas.height = targetH;
-    }
-
-    const vw = _video.videoWidth;
-    const vh = _video.videoHeight;
-    const srcAspect = vw / vh;
-    const dstAspect = targetW / targetH;
-    let sw, sh, sx, sy;
-    if (srcAspect > dstAspect) {
-      sh = vh;
-      sw = vh * dstAspect;
-      sx = (vw - sw) / 2;
-      sy = 0;
-    } else {
-      sw = vw;
-      sh = vw / dstAspect;
-      sx = 0;
-      sy = (vh - sh) / 2;
-    }
-
-    const zoom = (!_hasHardwareZoom && _currentZoom > 1.0) ? _currentZoom : 1.0;
-    const cropW = sw / zoom;
-    const cropH = sh / zoom;
-    const cropX = sx + (sw - cropW) / 2;
-    const cropY = sy + (sh - cropH) / 2;
-
-    _previewCtx.drawImage(_video, cropX, cropY, cropW, cropH, 0, 0, targetW, targetH);
-  }
-
   function isIOS() {
     return [
       'iPad Simulator',
@@ -373,14 +325,14 @@ var Recv = function () {
         } catch (e) { }
       }
       _workers = [];
-      _workerBusy = [];
+      _workerInFlight = [];
       _workerReadyFlags = [];
       _workerDispatchTime = [];
       _framesInFlight = 0;
 
       for (let i = 0; i < num_workers; i++) {
         _workers.push(new Worker('recv-worker.js'));
-        _workerBusy.push(false);
+        _workerInFlight.push(0);
         _workerReadyFlags.push(false);
         _workerDispatchTime.push(0);
 
@@ -389,8 +341,8 @@ var Recv = function () {
         };
 
         _workers[i].onerror = (error) => {
-          if (_workerBusy[i]) {
-            _workerBusy[i] = false;
+          if (_workerInFlight[i] > 0) {
+            _workerInFlight[i] = Math.max(0, _workerInFlight[i] - 1);
             Recv.frames_in_flight_decr();
           }
           console.error('Worker' + i + ' error:', error);
@@ -614,10 +566,6 @@ var Recv = function () {
         clearTimeout(_qrBackgroundTimer);
         _qrBackgroundTimer = null;
       }
-      if (_previewCanvas && _previewCtx) {
-        _previewCtx.fillStyle = '#000';
-        _previewCtx.fillRect(0, 0, _previewCanvas.width, _previewCanvas.height);
-      }
     },
 
     watch_for_camera_pause: function () {
@@ -652,7 +600,7 @@ var Recv = function () {
       if (data.type == 'startWasm' || data.ready) {
         if (wid >= 0 && wid < _workerReadyFlags.length) {
           _workerReadyFlags[wid] = true;
-          _workerBusy[wid] = false;
+          _workerInFlight[wid] = 0;
         }
         if (data.ready && _workerReady) {
           _workerReady();
@@ -660,8 +608,8 @@ var Recv = function () {
         return;
       }
 
-      if (wid >= 0 && wid < _workerBusy.length) {
-        _workerBusy[wid] = false;
+      if (wid >= 0 && wid < _workerInFlight.length) {
+        _workerInFlight[wid] = Math.max(0, _workerInFlight[wid] - 1);
       }
       Recv.frames_in_flight_decr();
       if (data.nodata) {
@@ -759,7 +707,6 @@ var Recv = function () {
 
     on_frame: async function (now, metadata) {
       _counter += 1;
-      _drawPreviewFrame();
 
       if (_workers.length == 0) {
         _requestVideoFrame(Recv.on_frame);
@@ -771,24 +718,26 @@ var Recv = function () {
       Recv.update_visual_state();
       Recv.watch_for_camera_pause();
 
-      // Prioritize Bu (66, default robust mode), then B (68), Bm (67), 4C (4)
-      const modeVals = [66, 68, 66, 67, 4];
+      // Prioritize Bu (66, default robust mode at 50% probe weight), then B (68), Bm (67), 4C (4)
+      const modeVals = [66, 68, 66, 67, 66, 4];
 
-      // Only dispatch a fresh frame when an initialized idle worker is available (with 3s safety timeout against deadlocks)
+      // Pick the least-loaded ready worker (prefer idle 0, allow depth up to 2 so workers never stall between frames)
       const nowMs = performance.now();
       let workerIdx = -1;
+      let bestLoad = 2;
       for (let k = 0; k < _workers.length; k++) {
         const idx = (_nextWorker + k) % _workers.length;
         if (!_workerReadyFlags[idx]) {
           continue;
         }
-        if (_workerBusy[idx] && (nowMs - _workerDispatchTime[idx] > 3000)) {
-          _workerBusy[idx] = false;
-          Recv.frames_in_flight_decr();
+        if (_workerInFlight[idx] > 0 && (nowMs - _workerDispatchTime[idx] > 3000)) {
+          _framesInFlight = Math.max(0, _framesInFlight - _workerInFlight[idx]);
+          _workerInFlight[idx] = 0;
         }
-        if (!_workerBusy[idx]) {
+        if (_workerInFlight[idx] < bestLoad) {
+          bestLoad = _workerInFlight[idx];
           workerIdx = idx;
-          break;
+          if (bestLoad === 0) break;
         }
       }
 
@@ -801,7 +750,7 @@ var Recv = function () {
       let bitmap = undefined;
       let workerMsg = undefined;
 
-      _workerBusy[workerIdx] = true;
+      _workerInFlight[workerIdx] += 1;
       _workerDispatchTime[workerIdx] = nowMs;
 
       if (_useVideoFrame) {
@@ -885,7 +834,7 @@ var Recv = function () {
       }
 
       if (!workerMsg) {
-        _workerBusy[workerIdx] = false;
+        _workerInFlight[workerIdx] = Math.max(0, _workerInFlight[workerIdx] - 1);
         _requestVideoFrame(Recv.on_frame);
         return;
       }
@@ -897,12 +846,12 @@ var Recv = function () {
         } else if (bitmap) {
           _workers[workerIdx].postMessage(workerMsg, [bitmap]);
         } else {
-          _workerBusy[workerIdx] = false;
+          _workerInFlight[workerIdx] = Math.max(0, _workerInFlight[workerIdx] - 1);
           Recv.frames_in_flight_decr();
         }
         _nextWorker = (workerIdx + 1) % _workers.length;
       } catch (e) {
-        _workerBusy[workerIdx] = false;
+        _workerInFlight[workerIdx] = Math.max(0, _workerInFlight[workerIdx] - 1);
         Recv.frames_in_flight_decr();
         if (bitmap) {
           try { bitmap.close(); } catch (_) {}
@@ -1115,11 +1064,9 @@ var Recv = function () {
       try {
         let resultText = null;
 
-        // Read from preview canvas when available so we never touch the hardware video surface during static QR scanning
-        const usePreview = (_previewCanvas && _previewCanvas.width > 0 && _previewCanvas.height > 0);
-        const srcEl = usePreview ? _previewCanvas : _video;
-        const srcW = usePreview ? _previewCanvas.width : (_video.videoWidth || 640);
-        const srcH = usePreview ? _previewCanvas.height : (_video.videoHeight || 480);
+        const srcEl = _video;
+        const srcW = _video.videoWidth || 640;
+        const srcH = _video.videoHeight || 480;
 
         if (typeof createImageBitmap === 'function') {
           let bitmap = null;
@@ -1432,7 +1379,7 @@ var Recv = function () {
         }
       }
 
-      if (!_previewCanvas && _video) {
+      if (_video) {
         _video.style.transform = (!_hasHardwareZoom && _currentZoom > 1.0) ? `scale(${_currentZoom})` : 'none';
       }
     },
@@ -1453,14 +1400,13 @@ var Recv = function () {
         }
       }
 
-      const displayEl = _previewCanvas || document.getElementById('video-preview') || _video;
-      if (displayEl) {
+      if (_video) {
         if (_currentExposure === -1) {
-          displayEl.style.filter = "brightness(0.8) contrast(1.15)";
+          _video.style.filter = "brightness(0.8) contrast(1.15)";
         } else if (_currentExposure === -2) {
-          displayEl.style.filter = "brightness(0.65) contrast(1.3)";
+          _video.style.filter = "brightness(0.65) contrast(1.3)";
         } else {
-          displayEl.style.filter = "none";
+          _video.style.filter = "none";
         }
       }
     },

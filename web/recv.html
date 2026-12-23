@@ -57,19 +57,7 @@
       background: var(--accent-purple);
     }
 
-    /* Hidden source video element (kept 2x2 in-viewport with tiny opacity so camera frames keep firing without triggering Windows DirectComposition/MPO hardware overlay flicker) */
-    #video {
-      position: fixed;
-      top: 0;
-      left: 0;
-      width: 2px;
-      height: 2px;
-      opacity: 0.01;
-      pointer-events: none;
-      z-index: -1;
-    }
-
-    /* Camera Viewfinder (opaque 2D canvas viewport immune to DComp/MPO overlay promotion flicker) */
+    /* Camera Viewfinder (direct native video viewport for zero-stall maximum capture FPS) */
     #container {
       position: fixed;
       top: calc(50% + 5px);
@@ -88,10 +76,11 @@
       background: #000;
     }
 
-    #video-preview {
+    video {
       display: block;
       height: 100%;
       width: 100%;
+      object-fit: cover;
     }
 
     /* Independent Viewfinder Target Overlay (isolated from video surface to prevent DComp swapchain flicker) */
@@ -932,11 +921,9 @@
   <div class="glow-sphere glow-cyan"></div>
   <div class="glow-sphere glow-purple"></div>
 
-  <!-- Offscreen-style video source element (avoids Windows DComp/MPO swapchain flicker) -->
-  <video id="video" autoplay="true" playsinline="true" muted="true"></video>
-  <!-- Camera Stream Viewfinder (opaque 2D canvas preview) -->
+  <!-- Camera Stream Viewfinder (direct native video viewport) -->
   <div id="container">
-    <canvas id="video-preview"></canvas>
+    <video id="video" autoplay="true" playsinline="true" muted="true"></video>
   </div>
   <!-- Independent Target Overlay (separate compositing layer) -->
   <div id="viewfinder-overlay">
