@@ -34,6 +34,7 @@
       flex-direction: column;
       align-items: center;
       justify-content: flex-start;
+      padding: 3rem 1.5rem 2.5rem 1.5rem;
       padding: clamp(2rem, 5vh, 4rem) 1.5rem 2.5rem 1.5rem;
       overflow-x: hidden;
       overflow-y: auto;
@@ -105,6 +106,7 @@
       width: 100%;
       display: grid;
       grid-template-columns: 1fr 1fr;
+      grid-gap: 2.5rem;
       gap: 2.5rem;
       margin-bottom: 3.5rem;
       animation: fadeInUp 0.8s ease-out;
@@ -113,14 +115,17 @@
     @media (max-width: 768px) {
       body {
         justify-content: flex-start !important;
+        padding: 1rem 1rem 2.5rem 1rem;
         padding: max(1rem, env(safe-area-inset-top)) max(1rem, env(safe-area-inset-left)) max(2.5rem, env(safe-area-inset-bottom)) max(1rem, env(safe-area-inset-right));
       }
       header {
+        margin-top: 3.5rem;
         margin-top: clamp(2.8rem, 7.5vh, 4.2rem);
         margin-bottom: 1.5rem;
       }
       .main-container {
         grid-template-columns: 1fr;
+        grid-gap: 1rem;
         gap: 1rem;
         margin-bottom: 1.5rem;
       }
@@ -437,7 +442,10 @@
   /* About Modal Styles */
   .about-modal {
     position: fixed;
-    inset: 0;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    left: 0;
     background: rgba(15, 23, 42, 0.45);
     backdrop-filter: blur(8px);
     -webkit-backdrop-filter: blur(8px);
@@ -656,6 +664,8 @@
 
   @media (max-width: 768px) {
     .top-actions-bar {
+      top: 14px;
+      right: 16px;
       top: max(14px, env(safe-area-inset-top));
       right: max(16px, env(safe-area-inset-right));
       gap: 8px;
@@ -763,14 +773,14 @@
             <span class="icon">⚡</span>
             <div>
               <strong data-i18n="about_compat_dynamic_title">动态彩色二维码 (Cimbar 码流)</strong>：
-              <span data-i18n="about_compat_dynamic_desc">需 Chrome / Edge ≥ 85、Firefox ≥ 78、Safari ≥ 15.0（底层依赖 WebAssembly BigInt/i64 与 WebGL 硬件加速，低于此版本无法运行）。</span>
+              <span data-i18n="about_compat_dynamic_desc">支持 Chrome ≥ 65、Edge ≥ 79、Firefox ≥ 65、Safari ≥ 15.0（采用纯 WebAssembly MVP 规范编译，无需 WASM BigInt 特性；老旧 Chrome 65–68 自动降级主线程 Canvas 抓帧）。</span>
             </div>
           </div>
           <div class="about-feature-item">
             <span class="icon">🔲</span>
             <div>
               <strong data-i18n="about_compat_static_title">静态普通二维码 (文本 / 网址)</strong>：
-              <span data-i18n="about_compat_static_desc">全平台通用兼容（纯 JS 引擎驱动，完美支持 Chrome 83、老旧内网专网机及各类移动端环境）。</span>
+              <span data-i18n="about_compat_static_desc">全平台通用兼容（纯 JS 引擎驱动，完美支持 Chrome 65+、老旧内网专网机及各类移动端环境）。</span>
             </div>
           </div>
         </div>

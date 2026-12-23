@@ -91,6 +91,7 @@
         overflow: hidden;
       }
       body {
+        padding: 20px;
         padding: max(20px, env(safe-area-inset-top)) max(20px, env(safe-area-inset-right)) 20px max(20px, env(safe-area-inset-left));
       }
     }
@@ -103,6 +104,7 @@
         overflow-y: auto;
       }
       body {
+        padding: 1rem 1rem 2.5rem 1rem;
         padding: max(1rem, env(safe-area-inset-top)) max(1rem, env(safe-area-inset-right)) max(2.5rem, env(safe-area-inset-bottom)) max(1rem, env(safe-area-inset-left));
       }
     }
@@ -141,6 +143,8 @@
     /* Home navigation button */
     .btn-home {
       position: fixed;
+      top: 20px;
+      left: 20px;
       top: max(20px, env(safe-area-inset-top));
       left: max(20px, env(safe-area-inset-left));
       z-index: 25;
@@ -215,6 +219,7 @@
       justify-content: center;
       min-height: 280px;
       z-index: 2;
+      margin: 4rem auto 0 auto;
       margin: clamp(2.5rem, 10vh, 6rem) auto 0 auto;
     }
 
@@ -293,6 +298,7 @@
     /* Top Segmented Tab Controller (Fixed in sync with Back-to-Hub button) */
     .send-tabs-container {
       position: fixed;
+      top: 20px;
       top: max(20px, env(safe-area-inset-top));
       left: 50%;
       transform: translateX(-50%);
@@ -346,26 +352,41 @@
       box-shadow: 0 2px 8px rgba(124, 58, 237, 0.12);
     }
 
-    /* Dual-Card Static QR Hub Layout (dynamically responsive to viewport dimensions) */
+    /* Dual-Card Static QR Hub Layout (widescreen-optimized with Chrome 65+ fallback via @supports) */
     :root {
-      --qr-card-pad-h: clamp(1rem, 1.5vw, 1.4rem);
-      --qr-card-pad-v: clamp(0.85rem, 1.3vh, 1.25rem);
-      --qr-card-gap: clamp(1rem, 1.8vw, 1.8rem);
+      --qr-card-pad-h: 1.25rem;
+      --qr-card-pad-v: 1.05rem;
+      --qr-card-gap: 1.5rem;
     }
 
     #text-card {
-      --qr-card-size: clamp(220px, min(calc(46vw - 45px), calc(100vh - 290px)), 520px);
-      --qr-card-size: clamp(220px, min(calc(46vw - 45px), calc(100dvh - 290px)), 520px);
-      max-width: min(1360px, calc(2 * var(--qr-card-size) + var(--qr-card-gap) + 4 * var(--qr-card-pad-h)));
-      width: 100%;
+      --qr-card-size: 460px;
+      width: calc(100vw - 64px);
+      max-width: 1480px;
       display: grid;
-      grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+      grid-template-columns: minmax(0, 1fr) auto;
+      grid-gap: var(--qr-card-gap);
       gap: var(--qr-card-gap);
-      margin: 0 auto;
+      margin: auto;
       z-index: 2;
       box-sizing: border-box;
       align-items: stretch;
       transition: max-width 0.25s ease;
+    }
+
+    @supports (width: clamp(1px, 2px, 3px)) {
+      :root {
+        --qr-card-pad-h: clamp(1rem, 1.4vw, 1.5rem);
+        --qr-card-pad-v: clamp(0.85rem, 1.2vh, 1.25rem);
+        --qr-card-gap: clamp(1rem, 1.6vw, 1.75rem);
+      }
+
+      #text-card {
+        --qr-card-size: clamp(260px, min(calc(46vw - 40px), calc(100vh - 245px)), 740px);
+        --qr-card-size: clamp(260px, min(calc(46vw - 40px), calc(100dvh - 245px)), 740px);
+        width: min(1760px, calc(100vw - 64px));
+        max-width: 1760px;
+      }
     }
 
     .qr-side-card {
@@ -462,16 +483,18 @@
 
     .qr-textarea {
       width: 100%;
-      height: auto;
-      aspect-ratio: 1 / 1;
-      min-height: 200px;
+      flex: 1 1 auto;
+      height: var(--qr-card-size);
+      min-height: 220px;
       box-sizing: border-box;
       border: 1px solid var(--glass-border);
       background: rgba(255, 255, 255, 0.9);
       border-radius: 18px;
-      padding: clamp(0.85rem, 1.2vw, 1.1rem) clamp(0.95rem, 1.2vw, 1.2rem);
+      padding: 0.95rem 1.05rem;
+      padding: clamp(0.85rem, 1.2vw, 1.15rem) clamp(0.95rem, 1.2vw, 1.25rem);
       font-family: inherit;
-      font-size: clamp(0.88rem, 0.95vw, 0.98rem);
+      font-size: 0.95rem;
+      font-size: clamp(0.9rem, 0.98vw, 1.02rem);
       color: var(--text-main);
       resize: none;
       outline: none;
@@ -581,9 +604,10 @@
       box-shadow: 0 4px 12px rgba(124, 58, 237, 0.35);
     }
 
-    /* Large 1:1 Square QR Preview Box (matches textarea dimensions dynamically) */
+    /* Large 1:1 Square QR Preview Box (fills viewport height cleanly on widescreen) */
     .qr-display-inner {
       background: #ffffff;
+      padding: 10px;
       padding: clamp(8px, 1.2vw, 14px);
       border-radius: 18px;
       box-shadow: 0 10px 30px rgba(0, 0, 0, 0.06);
@@ -591,11 +615,11 @@
       align-items: center;
       justify-content: center;
       border: 1px solid var(--glass-border);
-      width: 100%;
-      height: auto;
-      max-width: none;
+      width: var(--qr-card-size);
+      height: var(--qr-card-size);
+      max-width: 100%;
       aspect-ratio: 1 / 1;
-      min-height: 200px;
+      min-height: 220px;
       box-sizing: border-box;
       margin: 0 auto;
       transition: all 0.2s ease;
@@ -642,14 +666,16 @@
       gap: 0.45rem;
       flex-wrap: wrap;
       justify-content: space-between;
-      width: 100%;
+      width: var(--qr-card-size);
+      max-width: 100%;
       margin: 0.7rem auto 0 auto;
       box-sizing: border-box;
     }
 
     .btn-qr-action {
-      flex: 1 1 calc(50% - 0.35rem);
-      padding: 0.55rem 0.65rem;
+      flex: 1 1 calc(25% - 0.45rem);
+      min-width: 112px;
+      padding: 0.52rem 0.55rem;
       border-radius: 11px;
       border: 1px solid var(--glass-border);
       background: rgba(255, 255, 255, 0.85);
@@ -681,7 +707,10 @@
     /* Fullscreen Modal */
     .qr-fullscreen-modal {
       position: fixed;
-      inset: 0;
+      top: 0;
+      right: 0;
+      bottom: 0;
+      left: 0;
       background: rgba(15, 13, 30, 0.85);
       backdrop-filter: blur(15px);
       -webkit-backdrop-filter: blur(15px);
@@ -708,6 +737,10 @@
     }
 
     .qr-fullscreen-target {
+      width: 72vmin;
+      height: 72vmin;
+      max-width: 520px;
+      max-height: 520px;
       width: min(75vw, 75vh, 520px);
       height: min(75vw, 75vh, 520px);
       aspect-ratio: 1 / 1;
@@ -752,29 +785,48 @@
     /* Responsive Grid */
     @media (max-width: 860px) {
       #text-card {
-        --qr-card-size: clamp(220px, min(86vw, 360px), 400px);
+        --qr-card-size: 320px;
+        width: 100%;
         grid-template-columns: 1fr;
+        grid-gap: 1.2rem;
         gap: 1.2rem;
         max-width: 480px;
-        margin-bottom: 2rem;
+        margin: 0 auto 2rem auto;
+      }
+      @supports (width: clamp(1px, 2px, 3px)) {
+        #text-card {
+          --qr-card-size: clamp(220px, min(86vw, 360px), 400px);
+          width: 100%;
+        }
       }
       .qr-side-card {
         padding: 1.1rem 1.1rem;
       }
       .qr-textarea {
+        flex: none;
+        height: 220px;
         height: clamp(200px, 28vh, 300px);
-        aspect-ratio: auto;
         min-height: 180px;
       }
       .qr-display-inner {
         width: 100%;
-        height: auto;
+        height: var(--qr-card-size);
         max-width: var(--qr-card-size);
         aspect-ratio: 1 / 1;
         min-height: auto;
       }
+      @supports (aspect-ratio: 1 / 1) {
+        .qr-display-inner {
+          height: auto;
+        }
+      }
       .qr-actions-row {
+        width: 100%;
         max-width: var(--qr-card-size);
+        flex-wrap: wrap;
+      }
+      .btn-qr-action {
+        flex: 1 1 calc(50% - 0.35rem);
       }
     }
 
@@ -941,8 +993,10 @@
     /* Floating hamburger icon */
     #nav-button {
       position: fixed;
+      top: 20px;
       top: max(20px, env(safe-area-inset-top));
       left: auto;
+      right: 20px;
       right: max(20px, env(safe-area-inset-right));
       display: flex;
       flex-direction: column;

@@ -18,8 +18,8 @@ This project is an independent Web port and UI enhancement based on the excellen
 
 | Mode | Runtime Requirements | Recommended Browsers | Notes |
 | :--- | :--- | :--- | :--- |
-| **Dynamic Color Barcode**<br>(Cimbar Stream) | • WebAssembly (BigInt/i64)<br>• WebGL 2 / Canvas Acceleration | • **Chrome / Edge** ≥ 85<br>• **Firefox** ≥ 78<br>• **Safari** ≥ 15.0 | Relies on WebAssembly JS-BigInt integration. Older browsers (such as Chrome 83) lack kernel support for WASM i64 parameter mapping and cannot initialize the streaming engine. |
-| **Static Standard QR Code**<br>(Text / URL Transfer) | • Pure Client-Side JavaScript (ES5/ES6) | • Universal Compatibility<br>(Supports Chrome 83, legacy enterprise intranet browsers, etc.) | Holds up to 2,953 bytes per QR code (~1,000–2,000 chars), scannable by any mobile camera or WeChat scanner. Ideal for passwords, tokens, configs, and commands. |
+| **Dynamic Color Barcode**<br>(Cimbar Stream) | • Pure WebAssembly MVP (no BigInt/SIMD required)<br>• WebGL 2 / Canvas | • **Chrome** ≥ 65<br>• **Edge** ≥ 79<br>• **Firefox** ≥ 65<br>• **Safari** ≥ 15.0 | Compiled with pure WebAssembly MVP (`WASM_BIGINT=0`, `-mcpu=mvp`) and automatic 3-tier frame capture fallback (`VideoFrame` → `OffscreenCanvas` → main-thread Canvas `getImageData`). Note: Camera scanning on legacy Chrome requires HTTPS or `localhost`. |
+| **Static Standard QR Code**<br>(Text / URL Transfer) | • Pure Client-Side JavaScript (ES6) | • Universal Compatibility<br>(Supports Chrome 65+, legacy enterprise intranet browsers, etc.) | Holds up to 2,953 bytes per QR code (~1,000–2,000 chars), scannable by any mobile camera or WeChat scanner. Ideal for passwords, tokens, configs, and commands. |
 
 ## 🛠️ Project Structure & Dependencies
 

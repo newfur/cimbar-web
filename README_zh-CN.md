@@ -18,8 +18,8 @@ Cimbar-Web 是一款**完全离线、跨设备**的网页端文件传输工具�
 
 | 功能模式 | 运行环境依赖 | 推荐浏览器版本 | 说明 |
 | :--- | :--- | :--- | :--- |
-| **动态彩色二维码**<br>(Cimbar 码流模式) | • WebAssembly (BigInt/i64)<br>• WebGL 2 / Canvas 硬件加速 | • **Chrome / Edge** ≥ 85<br>• **Firefox** ≥ 78<br>• **Safari** ≥ 15.0 | 依赖 WebAssembly JS-BigInt 互操作规范。低于 Chrome 85 的早期浏览器（如 Chrome 83）因内核缺少 WASM i64 映射支持，将无法加载动态彩码引擎。 |
-| **静态普通二维码**<br>(文本 / 网址传输) | • 纯客户端 JavaScript (ES5/ES6) | • 全浏览器通用兼容<br>(支持 Chrome 83、老旧内网专网机等) | 单张最高容纳 2,953 字节（约 1,000~2,000 汉字或长文本配置），任何手机相机或微信扫一扫均可直接识别，适合离线交换密码、Token、命令或小文本。 |
+| **动态彩色二维码**<br>(Cimbar 码流模式) | • 纯 WebAssembly MVP（无需 BigInt/SIMD）<br>• WebGL 2 / Canvas | • **Chrome** ≥ 65<br>• **Edge** ≥ 79<br>• **Firefox** ≥ 65<br>• **Safari** ≥ 15.0 | 采用纯 WASM MVP 规范编译（`WASM_BIGINT=0`、`-mcpu=mvp`），接收端支持三级帧采集自动降级（`VideoFrame` → `OffscreenCanvas` → 主线程 Canvas）。注：早期 Chrome 调用摄像头通常需在 `https://` 或 `localhost` 环境下打开。 |
+| **静态普通二维码**<br>(文本 / 网址传输) | • 纯客户端 JavaScript (ES6) | • 全浏览器通用兼容<br>(支持 Chrome 65+、老旧内网专网机等) | 单张最高容纳 2,953 字节（约 1,000~2,000 汉字或长文本配置），任何手机相机或微信扫一扫均可直接识别，适合离线交换密码、Token、命令或小文本。 |
 
 ## 🛠️ 项目结构与依赖
 

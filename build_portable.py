@@ -134,9 +134,16 @@ def main():
         """var w = new Worker(window.CIMBAR_WORKER_URL);
         var sendInitToWorker = function() {
           if (window.CIMBAR_WASM_MODULE) {
-            w.postMessage({ type: 'initWasm', wasmModule: window.CIMBAR_WASM_MODULE, wrapperCode: window.CIMBAR_WRAPPER_CODE });
-          } else if (window.CIMBAR_WASM_BINARY) {
-            w.postMessage({ type: 'initWasm', buffer: window.CIMBAR_WASM_BINARY.buffer, wrapperCode: window.CIMBAR_WRAPPER_CODE }, [window.CIMBAR_WASM_BINARY.buffer.slice(0)]);
+            try {
+              w.postMessage({ type: 'initWasm', wasmModule: window.CIMBAR_WASM_MODULE, wrapperCode: window.CIMBAR_WRAPPER_CODE });
+              return;
+            } catch (e) {
+              console.warn("postMessage(WebAssembly.Module) unsupported, falling back to ArrayBuffer:", e);
+            }
+          }
+          if (window.CIMBAR_WASM_BINARY) {
+            var copyBuf = window.CIMBAR_WASM_BINARY.buffer.slice(0);
+            w.postMessage({ type: 'initWasm', buffer: copyBuf, wrapperCode: window.CIMBAR_WRAPPER_CODE }, [copyBuf]);
           }
         };
         if (window.CIMBAR_WASM_MODULE || window.CIMBAR_WASM_BINARY) {

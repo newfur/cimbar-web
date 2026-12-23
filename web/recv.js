@@ -47,9 +47,21 @@ var Sink = function () {
         Recv.set_HTML("tdec", "decode " + res + ". " + report);
       }
 
-      if (res > 0) {
-        // truncate BigInt res (int64_t) to a uint32_t safely
-        const res32t = (typeof res === 'bigint') ? Number(res & BigInt(0xFFFFFFFF)) : (res >>> 0);
+      var isComplete = false;
+      var res32t = 0;
+      if (typeof res === 'bigint') {
+        if (res > 0) {
+          isComplete = true;
+          res32t = Number(res & window.BigInt(0xFFFFFFFF));
+        }
+      } else {
+        var high32 = (typeof Module.getTempRet0 === 'function') ? Module.getTempRet0() : 0;
+        if (high32 >= 0 && (high32 > 0 || (res >>> 0) > 0)) {
+          isComplete = true;
+          res32t = (res >>> 0);
+        }
+      }
+      if (isComplete) {
         if (!_isReassembling && _lastReassembledId !== res32t) {
           _isReassembling = true;
           _lastReassembledId = res32t;
@@ -118,6 +130,8 @@ var Recv = function () {
   var _video = undefined;
   var _previewCanvas = null;
   var _previewCtx = null;
+  var _captureCanvas = null;
+  var _captureCtx = null;
   var _cameraAcquiring = false;
   var _availableCameras = [];
   var _currentCameraIndex = 0;
@@ -129,7 +143,8 @@ var Recv = function () {
   var _nextWorker = 0;
   var _workerReady;
   var _framesInFlight = 0;
-  var _useVideoFrame = true;
+  var _useVideoFrame = (typeof VideoFrame === 'function');
+  var _useOffscreenInWorker = (typeof OffscreenCanvas !== 'undefined');
   var _supportedFormats = ["NV12", "I420"]; // have cimbard_* return this somehow?
 
   var _currentZoom = 1.0;
@@ -661,6 +676,9 @@ var Recv = function () {
         return;
       }
       if (data.error) {
+        if (String(data.res || data.error || '').indexOf('OffscreenCanvas') !== -1) {
+          _useOffscreenInWorker = false;
+        }
         console.log("on_decode error: " + data.error);
         return;
       }
@@ -798,32 +816,71 @@ var Recv = function () {
       }
 
       if (!_useVideoFrame && _video && _video.videoWidth > 0 && _video.videoHeight > 0) {
-        try {
-          let width = _video.videoWidth;
-          let height = _video.videoHeight;
-          if (!_hasHardwareZoom && _currentZoom > 1.0) {
-            const cropW = Math.round(width / _currentZoom);
-            const cropH = Math.round(height / _currentZoom);
-            const cropX = Math.round((width - cropW) / 2);
-            const cropY = Math.round((height - cropH) / 2);
-            bitmap = await createImageBitmap(_video, cropX, cropY, cropW, cropH);
-            width = cropW;
-            height = cropH;
-          } else {
-            bitmap = await createImageBitmap(_video);
+        let width = _video.videoWidth;
+        let height = _video.videoHeight;
+        let cropX = 0;
+        let cropY = 0;
+        let cropW = width;
+        let cropH = height;
+        if (!_hasHardwareZoom && _currentZoom > 1.0) {
+          cropW = Math.round(width / _currentZoom);
+          cropH = Math.round(height / _currentZoom);
+          cropX = Math.round((width - cropW) / 2);
+          cropY = Math.round((height - cropH) / 2);
+          width = cropW;
+          height = cropH;
+        }
+
+        if (_useOffscreenInWorker && typeof createImageBitmap === 'function') {
+          try {
+            if (!_hasHardwareZoom && _currentZoom > 1.0) {
+              bitmap = await createImageBitmap(_video, cropX, cropY, cropW, cropH);
+            } else {
+              bitmap = await createImageBitmap(_video);
+            }
+            workerMsg = {
+              type: 'proc',
+              bitmap: bitmap,
+              format: "RGBA",
+              width: width,
+              height: height,
+              mode: mode,
+              exposure: _currentExposure,
+              softwareExposure: !_hasHardwareExposure
+            };
+          } catch (e) {
+            console.warn("createImageBitmap fallback error:", e);
+            _useOffscreenInWorker = false;
           }
-          workerMsg = {
-            type: 'proc',
-            bitmap: bitmap,
-            format: "RGBA",
-            width: width,
-            height: height,
-            mode: mode,
-            exposure: _currentExposure,
-            softwareExposure: !_hasHardwareExposure
-          };
-        } catch (e) {
-          console.warn("createImageBitmap fallback error:", e);
+        }
+
+        // Chrome 65-68 fallback: extract RGBA pixels on main-thread canvas when VideoFrame & OffscreenCanvas are unavailable
+        if (!workerMsg) {
+          try {
+            if (!_captureCanvas) {
+              _captureCanvas = document.createElement('canvas');
+              _captureCtx = _captureCanvas.getContext('2d', { willReadFrequently: true });
+            }
+            if (_captureCanvas.width !== width || _captureCanvas.height !== height) {
+              _captureCanvas.width = width;
+              _captureCanvas.height = height;
+            }
+            _captureCtx.drawImage(_video, cropX, cropY, cropW, cropH, 0, 0, width, height);
+            const imgData = _captureCtx.getImageData(0, 0, width, height);
+            const pixels = new Uint8Array(imgData.data.buffer);
+            workerMsg = {
+              type: 'proc',
+              pixels: pixels,
+              format: "RGBA",
+              width: width,
+              height: height,
+              mode: mode,
+              exposure: _currentExposure,
+              softwareExposure: !_hasHardwareExposure
+            };
+          } catch (e) {
+            console.warn("Canvas getImageData fallback error:", e);
+          }
         }
       }
 
@@ -1093,25 +1150,28 @@ var Recv = function () {
               }
             }
 
-            if (!resultText && typeof jsQR !== 'undefined' && bitmap) {
-              if (!_qrCanvas) {
-                _qrCanvas = (typeof OffscreenCanvas !== 'undefined')
-                  ? new OffscreenCanvas(targetW, targetH)
-                  : document.createElement('canvas');
-                _qrCtx = _qrCanvas.getContext('2d', { willReadFrequently: true });
-              }
-              if (_qrCanvas.width !== targetW || _qrCanvas.height !== targetH) {
-                _qrCanvas.width = targetW;
-                _qrCanvas.height = targetH;
-              }
+            if (!resultText && typeof jsQR !== 'undefined') {
+              const drawSource = bitmap || srcEl;
+              if (drawSource) {
+                if (!_qrCanvas) {
+                  _qrCanvas = (typeof OffscreenCanvas !== 'undefined')
+                    ? new OffscreenCanvas(targetW, targetH)
+                    : document.createElement('canvas');
+                  _qrCtx = _qrCanvas.getContext('2d', { willReadFrequently: true });
+                }
+                if (_qrCanvas.width !== targetW || _qrCanvas.height !== targetH) {
+                  _qrCanvas.width = targetW;
+                  _qrCanvas.height = targetH;
+                }
 
-              _qrCtx.drawImage(bitmap, 0, 0, targetW, targetH);
-              const imgData = _qrCtx.getImageData(0, 0, targetW, targetH);
-              const code = jsQR(imgData.data, targetW, targetH, {
-                inversionAttempts: "dontInvert"
-              });
-              if (code && code.data) {
-                resultText = code.data;
+                _qrCtx.drawImage(drawSource, 0, 0, targetW, targetH);
+                const imgData = _qrCtx.getImageData(0, 0, targetW, targetH);
+                const code = jsQR(imgData.data, targetW, targetH, {
+                  inversionAttempts: "dontInvert"
+                });
+                if (code && code.data) {
+                  resultText = code.data;
+                }
               }
             }
           } finally {
