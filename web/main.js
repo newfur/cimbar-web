@@ -194,6 +194,7 @@ var Main = function () {
 
         if (textCard) {
           textCard.classList.remove('hidden');
+          Main.resizeQRWorkspace();
           var textarea = document.getElementById('qr-input-text');
           if (textarea) {
             textarea.focus();
@@ -407,6 +408,7 @@ var Main = function () {
       if (!modal) return;
       if (show === undefined) show = modal.classList.contains('hidden');
       if (show) {
+        Main.resizeQRWorkspace();
         if (_currentQRCode && target) {
           target.innerHTML = toSvgString(_currentQRCode, 2, '#ffffff', '#000000');
         }
@@ -512,7 +514,62 @@ var Main = function () {
       }
     },
 
+    resizeQRWorkspace: function () {
+      var textCard = document.getElementById('text-card');
+      if (!textCard) return;
+      var qrBox = document.getElementById('qrcode-box');
+      var actionsRow = textCard.querySelector('.qr-actions-row');
+      var ta = document.getElementById('qr-input-text');
+      var fsTarget = document.getElementById('qr-fullscreen-target');
+
+      var vw = window.innerWidth || document.documentElement.clientWidth || 1280;
+      var vh = window.innerHeight || document.documentElement.clientHeight || 800;
+
+      if (fsTarget) {
+        var fsSize = Math.max(240, Math.min(760, Math.round(Math.min(vw, vh) * 0.78)));
+        fsTarget.style.width = fsSize + 'px';
+        fsTarget.style.height = fsSize + 'px';
+      }
+
+      if (vw > 860) {
+        var inputW = Math.max(260, Math.min(380, Math.round(vw * 0.23)));
+        var maxByWidth = vw - inputW - 140;
+        var maxByHeight = vh - 210;
+        var qrSize = Math.max(300, Math.min(860, maxByWidth, maxByHeight));
+
+        textCard.style.setProperty('--qr-input-width', inputW + 'px');
+        textCard.style.setProperty('--qr-card-size', qrSize + 'px');
+        textCard.style.gridTemplateColumns = inputW + 'px auto';
+        if (qrBox) {
+          qrBox.style.width = qrSize + 'px';
+          qrBox.style.height = qrSize + 'px';
+        }
+        if (actionsRow) {
+          actionsRow.style.width = qrSize + 'px';
+        }
+        if (ta) {
+          ta.style.height = qrSize + 'px';
+        }
+      } else {
+        textCard.style.removeProperty('--qr-input-width');
+        textCard.style.removeProperty('--qr-card-size');
+        textCard.style.gridTemplateColumns = '';
+        if (qrBox) {
+          var mobSize = Math.max(220, Math.min(360, vw - 68));
+          qrBox.style.width = mobSize + 'px';
+          qrBox.style.height = mobSize + 'px';
+        }
+        if (actionsRow) {
+          actionsRow.style.width = '';
+        }
+        if (ta) {
+          ta.style.height = '';
+        }
+      }
+    },
+
     resize: function () {
+      Main.resizeQRWorkspace();
       var canvas = document.getElementById('canvas');
       if (!canvas) return;
       var width = Math.max(280, window.innerWidth - 40);
