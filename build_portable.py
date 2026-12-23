@@ -457,7 +457,8 @@ def main():
         onRuntimeInitialized: () => {{
           console.log("Main thread WASM loaded.");
           Main.init(canvas);
-          Main.setMode('B');
+          Main.setMode('Bu');
+          Main.setFPS(20);
           Main.togglePause(true); // Start paused until entered
         }}
       }};

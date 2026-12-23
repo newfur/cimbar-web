@@ -113,13 +113,17 @@ var Recv = function () {
   var _watchmanTimer = undefined;
   var _watchmanLastSeen = 1; // start at 1, can't restart if we never started
   var _vfcId = undefined;
+  var _rafFallbackId = undefined;
 
   var _video = undefined;
+  var _previewCanvas = null;
+  var _previewCtx = null;
   var _cameraAcquiring = false;
   var _availableCameras = [];
   var _currentCameraIndex = 0;
   var _currentDeviceId = undefined;
   var _workers = [];
+  var _workerBusy = [];
   var _nextWorker = 0;
   var _workerReady;
   var _framesInFlight = 0;
@@ -205,6 +209,11 @@ var Recv = function () {
   function _requestVideoFrame(callback) {
     if (_video && 'requestVideoFrameCallback' in _video) {
       _vfcId = _video.requestVideoFrameCallback(callback);
+    } else if (_video) {
+      _rafFallbackId = window.requestAnimationFrame(function (ts) {
+        _rafFallbackId = undefined;
+        callback(ts);
+      });
     }
   }
 
@@ -215,6 +224,57 @@ var Recv = function () {
       } catch (e) {}
       _vfcId = undefined;
     }
+    if (_rafFallbackId) {
+      window.cancelAnimationFrame(_rafFallbackId);
+      _rafFallbackId = undefined;
+    }
+  }
+
+  function _drawPreviewFrame() {
+    if (!_video || _video.readyState < 2 || !_video.videoWidth || !_video.videoHeight) return;
+    if (!_previewCanvas || !document.contains(_previewCanvas)) {
+      _previewCanvas = document.getElementById('video-preview');
+      _previewCtx = _previewCanvas ? _previewCanvas.getContext('2d', { alpha: false }) : null;
+    }
+    if (!_previewCanvas || !_previewCtx) return;
+
+    const container = document.getElementById('container');
+    const rect = container ? container.getBoundingClientRect() : _previewCanvas.getBoundingClientRect();
+    const cssW = Math.max(1, Math.round(rect.width || 400));
+    const cssH = Math.max(1, Math.round(rect.height || 400));
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const targetW = Math.min(960, Math.round(cssW * dpr));
+    const targetH = Math.min(960, Math.round(cssH * dpr));
+
+    if (_previewCanvas.width !== targetW || _previewCanvas.height !== targetH) {
+      _previewCanvas.width = targetW;
+      _previewCanvas.height = targetH;
+    }
+
+    const vw = _video.videoWidth;
+    const vh = _video.videoHeight;
+    const srcAspect = vw / vh;
+    const dstAspect = targetW / targetH;
+    let sw, sh, sx, sy;
+    if (srcAspect > dstAspect) {
+      sh = vh;
+      sw = vh * dstAspect;
+      sx = (vw - sw) / 2;
+      sy = 0;
+    } else {
+      sw = vw;
+      sh = vw / dstAspect;
+      sx = 0;
+      sy = (vh - sh) / 2;
+    }
+
+    const zoom = (!_hasHardwareZoom && _currentZoom > 1.0) ? _currentZoom : 1.0;
+    const cropW = sw / zoom;
+    const cropH = sh / zoom;
+    const cropX = sx + (sw - cropW) / 2;
+    const cropY = sy + (sh - cropH) / 2;
+
+    _previewCtx.drawImage(_video, cropX, cropY, cropW, cropH, 0, 0, targetW, targetH);
   }
 
   function isIOS() {
@@ -274,7 +334,7 @@ var Recv = function () {
     },
 
     frames_in_flight_decr: function () {
-      _framesInFlight -= 1;
+      _framesInFlight = Math.max(0, _framesInFlight - 1);
       var dbg = document.getElementById('debug_menu');
       if (dbg && dbg.classList.contains('visible')) {
         document.getElementById('framesInFlight').innerHTML = _framesInFlight;
@@ -296,15 +356,22 @@ var Recv = function () {
         } catch (e) { }
       }
       _workers = [];
+      _workerBusy = [];
+      _framesInFlight = 0;
 
       for (let i = 0; i < num_workers; i++) {
         _workers.push(new Worker('recv-worker.js'));
+        _workerBusy.push(false);
 
         _workers[i].onmessage = (event) => {
           Recv.on_decode(i, event.data);
         };
 
         _workers[i].onerror = (error) => {
+          if (_workerBusy[i]) {
+            _workerBusy[i] = false;
+            Recv.frames_in_flight_decr();
+          }
           console.error('Worker' + i + ' error:', error);
         };
       }
@@ -459,7 +526,7 @@ var Recv = function () {
               container.appendChild(ring);
               setTimeout(() => ring.remove(), 800);
 
-              const rect = video.getBoundingClientRect();
+              const rect = container.getBoundingClientRect();
               const x = (event.clientX - rect.left) / rect.width;
               const y = (event.clientY - rect.top) / rect.height;
 
@@ -526,6 +593,10 @@ var Recv = function () {
         clearTimeout(_qrBackgroundTimer);
         _qrBackgroundTimer = null;
       }
+      if (_previewCanvas && _previewCtx) {
+        _previewCtx.fillStyle = '#000';
+        _previewCtx.fillRect(0, 0, _previewCanvas.width, _previewCanvas.height);
+      }
     },
 
     watch_for_camera_pause: function () {
@@ -563,7 +634,15 @@ var Recv = function () {
         }
         return;
       }
+      if (data.ready) {
+        if (_workerReady)
+          _workerReady();
+        return;
+      }
 
+      if (wid >= 0 && wid < _workerBusy.length) {
+        _workerBusy[wid] = false;
+      }
       Recv.frames_in_flight_decr();
       if (data.nodata) {
         _recentExtract = _counter;
@@ -574,11 +653,6 @@ var Recv = function () {
       }
       if (data.res) {
         Recv.set_HTML("t" + wid, "msg is " + data.res);
-        return;
-      }
-      if (data.ready) {
-        if (_workerReady)
-          _workerReady();
         return;
       }
       if (data.error) {
@@ -662,17 +736,32 @@ var Recv = function () {
 
     on_frame: async function (now, metadata) {
       _counter += 1;
-      if (_workers.length == 0)
+      _drawPreviewFrame();
+
+      if (_workers.length == 0) {
+        _requestVideoFrame(Recv.on_frame);
         return;
+      }
       if (_nextWorker >= _workers.length)
         _nextWorker = 0;
 
       Recv.update_visual_state();
       Recv.watch_for_camera_pause();
 
-      const modeVals = [68, 66, 68, 67, 4];
+      // Prioritize Bu (66, default robust mode), then B (68), Bm (67), 4C (4)
+      const modeVals = [66, 68, 66, 67, 4];
 
-      if (_framesInFlight > 30) {
+      // Only dispatch a fresh frame when an idle worker is available (prevents 30-frame backlog, GC stalls, and GPU readback contention)
+      let workerIdx = -1;
+      for (let k = 0; k < _workers.length; k++) {
+        const idx = (_nextWorker + k) % _workers.length;
+        if (!_workerBusy[idx]) {
+          workerIdx = idx;
+          break;
+        }
+      }
+
+      if (workerIdx === -1) {
         _requestVideoFrame(Recv.on_frame);
         return;
       }
@@ -680,6 +769,8 @@ var Recv = function () {
       let mode = _mode || modeVals[_counter % modeVals.length];
       let bitmap = undefined;
       let workerMsg = undefined;
+
+      _workerBusy[workerIdx] = true;
 
       if (_useVideoFrame) {
         workerMsg = await Recv.on_frame_vf(now);
@@ -723,6 +814,7 @@ var Recv = function () {
       }
 
       if (!workerMsg) {
+        _workerBusy[workerIdx] = false;
         _requestVideoFrame(Recv.on_frame);
         return;
       }
@@ -730,12 +822,16 @@ var Recv = function () {
       Recv.frames_in_flight_incr();
       try {
         if (workerMsg.pixels) {
-          _workers[_nextWorker].postMessage(workerMsg, [workerMsg.pixels.buffer]);
+          _workers[workerIdx].postMessage(workerMsg, [workerMsg.pixels.buffer]);
         } else if (bitmap) {
-          _workers[_nextWorker].postMessage(workerMsg, [bitmap]);
+          _workers[workerIdx].postMessage(workerMsg, [bitmap]);
+        } else {
+          _workerBusy[workerIdx] = false;
+          Recv.frames_in_flight_decr();
         }
-        _nextWorker += 1;
+        _nextWorker = (workerIdx + 1) % _workers.length;
       } catch (e) {
+        _workerBusy[workerIdx] = false;
         Recv.frames_in_flight_decr();
         if (bitmap) {
           try { bitmap.close(); } catch (_) {}
@@ -948,19 +1044,22 @@ var Recv = function () {
       try {
         let resultText = null;
 
-        // Use async createImageBitmap snapshot to avoid GPU texture stalls on the video element
+        // Read from preview canvas when available so we never touch the hardware video surface during static QR scanning
+        const usePreview = (_previewCanvas && _previewCanvas.width > 0 && _previewCanvas.height > 0);
+        const srcEl = usePreview ? _previewCanvas : _video;
+        const srcW = usePreview ? _previewCanvas.width : (_video.videoWidth || 640);
+        const srcH = usePreview ? _previewCanvas.height : (_video.videoHeight || 480);
+
         if (typeof createImageBitmap === 'function') {
           let bitmap = null;
           try {
-            const vw = _video.videoWidth || 640;
-            const vh = _video.videoHeight || 480;
-            const targetW = Math.min(vw, 400);
-            const targetH = Math.round(targetW * (vh / vw));
+            const targetW = Math.min(srcW, 400);
+            const targetH = Math.round(targetW * (srcH / srcW));
 
-            bitmap = await createImageBitmap(_video, 0, 0, vw, vh, {
+            bitmap = await createImageBitmap(srcEl, 0, 0, srcW, srcH, {
               resizeWidth: targetW,
               resizeHeight: targetH
-            }).catch(() => createImageBitmap(_video));
+            }).catch(() => createImageBitmap(srcEl));
 
             if (_barcodeDetector && bitmap) {
               try {
@@ -969,9 +1068,8 @@ var Recv = function () {
                   resultText = barcodes[0].rawValue;
                 }
               } catch (e) {
-                // BarcodeDetector on this browser might not support ImageBitmap; try video or fallback to jsQR
                 try {
-                  const b2 = await _barcodeDetector.detect(_video);
+                  const b2 = await _barcodeDetector.detect(srcEl);
                   if (b2 && b2.length > 0 && b2[0].rawValue) {
                     resultText = b2[0].rawValue;
                   }
@@ -1260,7 +1358,7 @@ var Recv = function () {
         }
       }
 
-      if (_video) {
+      if (!_previewCanvas && _video) {
         _video.style.transform = (!_hasHardwareZoom && _currentZoom > 1.0) ? `scale(${_currentZoom})` : 'none';
       }
     },
@@ -1281,13 +1379,14 @@ var Recv = function () {
         }
       }
 
-      if (_video) {
+      const displayEl = _previewCanvas || document.getElementById('video-preview') || _video;
+      if (displayEl) {
         if (_currentExposure === -1) {
-          _video.style.filter = "brightness(0.8) contrast(1.15)";
+          displayEl.style.filter = "brightness(0.8) contrast(1.15)";
         } else if (_currentExposure === -2) {
-          _video.style.filter = "brightness(0.65) contrast(1.3)";
+          displayEl.style.filter = "brightness(0.65) contrast(1.3)";
         } else {
-          _video.style.filter = "none";
+          displayEl.style.filter = "none";
         }
       }
     },
@@ -1321,7 +1420,7 @@ var Recv = function () {
 
     set_HTML: function (id, msg, only_if_unset) {
       // If updating a worker debug status box while debug panel is hidden, skip to avoid GPU/DOM paint overhead
-      if (/^t\d+$/.test(id) || id === 'errorbox') {
+      if (/^t\d+$/.test(id) || id === 'errorbox' || id === 'tdec') {
         const dbg = document.getElementById('debug_menu');
         if (!dbg || !dbg.classList.contains('visible')) {
           return;

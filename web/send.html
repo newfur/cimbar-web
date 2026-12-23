@@ -1437,7 +1437,7 @@
   <input style="display:none;" type="file" name="file_input" id="file_input" onchange="Main.fileInput(this);" />
 
   <!-- Styled Settings Drawer -->
-  <div id="nav-container" class="mode-b">
+  <div id="nav-container" class="mode-bu">
     <div class="bg" onclick="Main.blurNav();"></div>
     <div id="nav-content" tabindex="-1">
       <span id="current-file" data-i18n="send_no_file">未选择任何文件</span>
@@ -1452,17 +1452,17 @@
         <li class="modesel">
           <h4 data-i18n="send_preset">场景预设</h4>
           <div class="preset-cards">
-            <div id="preset-std" class="preset-card active" onclick="Main.applyPreset('std')">
+            <div id="preset-robust" class="preset-card active" onclick="Main.applyPreset('robust')">
+              <div class="preset-header">
+                <span class="preset-title" data-i18n="send_preset_robust">强容错模式 (Bu · 20 FPS)</span>
+                <span class="preset-badge" data-i18n="send_preset_robust_badge">默认推荐</span>
+              </div>
+              <div class="preset-desc" data-i18n="send_preset_robust_desc">默认推荐方案：大方块 Bu 稀疏矩阵 + 20 FPS 高速传输，兼顾电脑镜头高识别率与流畅速率。</div>
+            </div>
+            <div id="preset-std" class="preset-card" onclick="Main.applyPreset('std')">
               <div class="preset-header">
                 <span class="preset-title" data-i18n="send_preset_std">常规极速 (B · 15 FPS · ~110 KB/s)</span>
               </div>
-            </div>
-            <div id="preset-robust" class="preset-card" onclick="Main.applyPreset('robust')">
-              <div class="preset-header">
-                <span class="preset-title" data-i18n="send_preset_robust">强容错模式 (Bu · 10 FPS)</span>
-                <span class="preset-badge" data-i18n="send_preset_robust_badge">电脑镜头友好</span>
-              </div>
-              <div class="preset-desc" data-i18n="send_preset_robust_desc">专为低素质电脑摄像头优化：大方块 Bu 稀疏矩阵 + 10 FPS 适中帧率，抗运动模糊与撕裂，极高识别率。</div>
             </div>
           </div>
         </li>
@@ -1478,13 +1478,13 @@
         <li>
           <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:0.5rem;">
             <h4 style="margin:0;" data-i18n="send_fps">发送帧率 (FPS)</h4>
-            <span id="fps-val" style="font-size:0.85rem; font-weight:700; color:var(--accent-purple);">15 FPS</span>
+            <span id="fps-val" style="font-size:0.85rem; font-weight:700; color:var(--accent-purple);">20 FPS</span>
           </div>
-          <input id="fps-range" type="range" class="range" min="5" max="20" step="1" value="15" oninput="Main.setFPS(this.value)" onchange="Main.setFPS(this.value)" />
+          <input id="fps-range" type="range" class="range" min="5" max="20" step="1" value="20" oninput="Main.setFPS(this.value)" onchange="Main.setFPS(this.value)" />
         </li>
         <li class="small-link"><a href="javascript:void(0)" onclick="Main.toggleFullscreen()" data-i18n="fullscreen">全屏展示模式</a></li>
         <li class="small" style="margin-top:auto; text-align:center; padding-top:1rem; border-top:1px solid var(--glass-border);">
-          <span style="font-size:0.8rem; color:var(--text-muted); font-weight:500;"><span data-i18n="hub_main_title">二维码传输中心</span> <span class="version-badge">v1.1.1</span></span>
+          <span style="font-size:0.8rem; color:var(--text-muted); font-weight:500;"><span data-i18n="hub_main_title">二维码传输中心</span> <span class="version-badge">v1.1.2</span></span>
         </li>
       </ul>
     </div>

@@ -57,7 +57,19 @@
       background: var(--accent-purple);
     }
 
-    /* Camera Viewfinder (clean video viewport without child overlay repaints) */
+    /* Hidden source video element (kept 2x2 in-viewport with tiny opacity so camera frames keep firing without triggering Windows DirectComposition/MPO hardware overlay flicker) */
+    #video {
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 2px;
+      height: 2px;
+      opacity: 0.01;
+      pointer-events: none;
+      z-index: -1;
+    }
+
+    /* Camera Viewfinder (opaque 2D canvas viewport immune to DComp/MPO overlay promotion flicker) */
     #container {
       position: fixed;
       top: calc(50% + 5px);
@@ -74,10 +86,10 @@
       background: #000;
     }
 
-    video {
+    #video-preview {
+      display: block;
       height: 100%;
       width: 100%;
-      object-fit: cover;
     }
 
     /* Independent Viewfinder Target Overlay (isolated from video surface to prevent DComp swapchain flicker) */
@@ -106,7 +118,6 @@
       z-index: 10;
       border: 4px solid rgba(255, 255, 255, 0.45);
       pointer-events: none;
-      transition: border-color 0.25s ease;
     }
 
     /* Top Right Corner */
@@ -904,9 +915,11 @@
   <div class="glow-sphere glow-cyan"></div>
   <div class="glow-sphere glow-purple"></div>
 
-  <!-- Camera Stream Viewfinder (clean video viewport) -->
+  <!-- Offscreen-style video source element (avoids Windows DComp/MPO swapchain flicker) -->
+  <video id="video" autoplay="true" playsinline="true" muted="true"></video>
+  <!-- Camera Stream Viewfinder (opaque 2D canvas preview) -->
   <div id="container">
-    <video id="video" autoplay="true" playsinline="true" muted="true"></video>
+    <canvas id="video-preview"></canvas>
   </div>
   <!-- Independent Target Overlay (separate compositing layer) -->
   <div id="viewfinder-overlay">
@@ -1029,7 +1042,7 @@
         <li><a href="javascript:void(0)" onclick="Recv.toggleDebugPanel()" data-i18n="recv_toggle_debug">切换调试面板</a></li>
         <li><a href="javascript:void(0)" onclick="Recv.toggleFullscreen()" data-i18n="fullscreen">全屏接收模式</a></li>
         <li class="small" style="margin-top:auto; text-align:center; padding-top:1rem; border-top:1px solid var(--glass-border);">
-          <span style="font-size:0.8rem; color:var(--text-muted); font-weight:500;"><span data-i18n="hub_main_title">二维码传输中心</span> <span class="version-badge">v1.1.1</span></span>
+          <span style="font-size:0.8rem; color:var(--text-muted); font-weight:500;"><span data-i18n="hub_main_title">二维码传输中心</span> <span class="version-badge">v1.1.2</span></span>
         </li>
       </ul>
     </div>
@@ -1043,7 +1056,7 @@
       <div class="statusbox" id="t2">Worker 2 Idle</div>
       <div class="statusbox" id="t3">Worker 3 Idle</div>
       <div class="statusbox" id="framesInFlight">0</div>
-      <div class="statusbox" id="tdec">v1.1.1</div>
+      <div class="statusbox" id="tdec">v1.1.2</div>
     </div>
   </div>
 

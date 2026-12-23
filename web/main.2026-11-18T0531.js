@@ -464,8 +464,8 @@ var Main = function () {
       if (!_ww) { // no webworker, use main thread
         console.log("main thread impl");
         Send.init_window(canvas);
-        Main.setMode('B');
-        Main.setFPS(15);
+        Main.setMode('Bu');
+        Main.setFPS(20);
         Send.nextFrame();
         return;
       }
@@ -499,8 +499,8 @@ var Main = function () {
         return;
       }
 
-      Main.setMode('B');
-      Main.setFPS(15);
+      Main.setMode('Bu');
+      Main.setFPS(20);
       _ww.postMessage({ fun: 'nextFrame', args: [] });
     },
 
@@ -676,7 +676,7 @@ var Main = function () {
     applyPreset: function (preset) {
       if (preset === 'robust') {
         Main.setMode('Bu');
-        Main.setFPS(10);
+        Main.setFPS(20);
       } else {
         Main.setMode('B');
         Main.setFPS(15);
@@ -753,9 +753,9 @@ var Main = function () {
       }
 
       // Sync preset state
-      if (mode_str === "Bu" && Main._currentFPS == 10) {
+      if (mode_str === "Bu" && (Main._currentFPS == 20 || !Main._currentFPS)) {
         Main.updatePresetUI('robust');
-      } else if (mode_str === "B" && (Main._currentFPS == 15 || !Main._currentFPS)) {
+      } else if (mode_str === "B" && Main._currentFPS == 15) {
         Main.updatePresetUI('std');
       } else {
         Main.updatePresetUI('custom');
@@ -786,7 +786,7 @@ var Main = function () {
       }
 
       // Sync preset state
-      if (Main._currentModeStr === "Bu" && val == 10) {
+      if (Main._currentModeStr === "Bu" && val == 20) {
         Main.updatePresetUI('robust');
       } else if (Main._currentModeStr === "B" && val == 15) {
         Main.updatePresetUI('std');
