@@ -124,6 +124,8 @@ var Recv = function () {
   var _currentDeviceId = undefined;
   var _workers = [];
   var _workerBusy = [];
+  var _workerReadyFlags = [];
+  var _workerDispatchTime = [];
   var _nextWorker = 0;
   var _workerReady;
   var _framesInFlight = 0;
@@ -357,11 +359,15 @@ var Recv = function () {
       }
       _workers = [];
       _workerBusy = [];
+      _workerReadyFlags = [];
+      _workerDispatchTime = [];
       _framesInFlight = 0;
 
       for (let i = 0; i < num_workers; i++) {
         _workers.push(new Worker('recv-worker.js'));
         _workerBusy.push(false);
+        _workerReadyFlags.push(false);
+        _workerDispatchTime.push(0);
 
         _workers[i].onmessage = (event) => {
           Recv.on_decode(i, event.data);
@@ -628,15 +634,14 @@ var Recv = function () {
     },
 
     on_decode: function (wid, data) {
-      if (data.type == 'startWasm') {
+      if (data.type == 'startWasm' || data.ready) {
+        if (wid >= 0 && wid < _workerReadyFlags.length) {
+          _workerReadyFlags[wid] = true;
+          _workerBusy[wid] = false;
+        }
         if (data.ready && _workerReady) {
           _workerReady();
         }
-        return;
-      }
-      if (data.ready) {
-        if (_workerReady)
-          _workerReady();
         return;
       }
 
@@ -751,10 +756,18 @@ var Recv = function () {
       // Prioritize Bu (66, default robust mode), then B (68), Bm (67), 4C (4)
       const modeVals = [66, 68, 66, 67, 4];
 
-      // Only dispatch a fresh frame when an idle worker is available (prevents 30-frame backlog, GC stalls, and GPU readback contention)
+      // Only dispatch a fresh frame when an initialized idle worker is available (with 3s safety timeout against deadlocks)
+      const nowMs = performance.now();
       let workerIdx = -1;
       for (let k = 0; k < _workers.length; k++) {
         const idx = (_nextWorker + k) % _workers.length;
+        if (!_workerReadyFlags[idx]) {
+          continue;
+        }
+        if (_workerBusy[idx] && (nowMs - _workerDispatchTime[idx] > 3000)) {
+          _workerBusy[idx] = false;
+          Recv.frames_in_flight_decr();
+        }
         if (!_workerBusy[idx]) {
           workerIdx = idx;
           break;
@@ -771,6 +784,7 @@ var Recv = function () {
       let workerMsg = undefined;
 
       _workerBusy[workerIdx] = true;
+      _workerDispatchTime[workerIdx] = nowMs;
 
       if (_useVideoFrame) {
         workerMsg = await Recv.on_frame_vf(now);

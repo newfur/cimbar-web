@@ -90,6 +90,8 @@ def main():
         (0, eval)(e.data.wrapperCode);
         return;
       }}
+      // Reply if any frame message arrives before WASM finishes initializing
+      self.postMessage({{ error: "wasm not ready" }});
     }};
     """
     
@@ -130,10 +132,17 @@ def main():
     recv_js = recv_js.replace(
         "_workers.push(new Worker(window.CIMBAR_WORKER_URL));",
         """var w = new Worker(window.CIMBAR_WORKER_URL);
-        if (window.CIMBAR_WASM_MODULE) {
-          w.postMessage({ type: 'initWasm', wasmModule: window.CIMBAR_WASM_MODULE, wrapperCode: window.CIMBAR_WRAPPER_CODE });
-        } else {
-          w.postMessage({ type: 'initWasm', buffer: window.CIMBAR_WASM_BINARY.buffer, wrapperCode: window.CIMBAR_WRAPPER_CODE }, [window.CIMBAR_WASM_BINARY.buffer.slice(0)]);
+        var sendInitToWorker = function() {
+          if (window.CIMBAR_WASM_MODULE) {
+            w.postMessage({ type: 'initWasm', wasmModule: window.CIMBAR_WASM_MODULE, wrapperCode: window.CIMBAR_WRAPPER_CODE });
+          } else if (window.CIMBAR_WASM_BINARY) {
+            w.postMessage({ type: 'initWasm', buffer: window.CIMBAR_WASM_BINARY.buffer, wrapperCode: window.CIMBAR_WRAPPER_CODE }, [window.CIMBAR_WASM_BINARY.buffer.slice(0)]);
+          }
+        };
+        if (window.CIMBAR_WASM_MODULE || window.CIMBAR_WASM_BINARY) {
+          sendInitToWorker();
+        } else if (window.CIMBAR_WASM_READY) {
+          window.CIMBAR_WASM_READY.then(sendInitToWorker);
         }
         _workers.push(w);"""
     )
