@@ -262,7 +262,7 @@ var Main = function () {
         var ecl = (typeof qrcodegen !== "undefined" && qrcodegen.QrCode) ? qrcodegen.QrCode.Ecc.LOW : 0;
         var qr = qrcodegen.QrCode.encodeText(text, ecl);
         _currentQRCode = qr;
-        var svgStr = toSvgString(qr, 2, '#ffffff', '#000000');
+        var svgStr = toSvgString(qr, 4, '#ffffff', '#000000');
         qrTarget.innerHTML = svgStr;
         if (btnFs) btnFs.disabled = false;
         if (btnDl) btnDl.disabled = false;
@@ -369,7 +369,7 @@ var Main = function () {
     downloadQRImage: function () {
       if (!_currentQRCode) return;
       var canvas = document.createElement('canvas');
-      drawCanvas(_currentQRCode, 8, 2, '#ffffff', '#000000', canvas);
+      drawCanvas(_currentQRCode, 8, 4, '#ffffff', '#000000', canvas);
       var dataUrl = canvas.toDataURL('image/png');
       var a = document.createElement('a');
       a.href = dataUrl;
@@ -385,7 +385,7 @@ var Main = function () {
       var doneText = (window.I18n && window.I18n.t) ? window.I18n.t('send_qr_copied_img') : '图片已复制！';
 
       var canvas = document.createElement('canvas');
-      drawCanvas(_currentQRCode, 8, 2, '#ffffff', '#000000', canvas);
+      drawCanvas(_currentQRCode, 8, 4, '#ffffff', '#000000', canvas);
       canvas.toBlob(function (blob) {
         if (blob && navigator.clipboard && navigator.clipboard.write) {
           navigator.clipboard.write([
@@ -410,7 +410,7 @@ var Main = function () {
       if (show) {
         Main.resizeQRWorkspace();
         if (_currentQRCode && target) {
-          target.innerHTML = toSvgString(_currentQRCode, 2, '#ffffff', '#000000');
+          target.innerHTML = toSvgString(_currentQRCode, 4, '#ffffff', '#000000');
         }
         modal.classList.remove('hidden');
       } else {

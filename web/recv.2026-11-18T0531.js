@@ -163,6 +163,7 @@ var Recv = function () {
   var _qrCanvas = null;
   var _qrCtx = null;
   var _qrBackgroundTimer = null;
+  var _qrScanTick = 0;
   var _currentVisualState = 'idle';
 
   // Initialize BarcodeDetector for native fast QR decoding if supported
@@ -180,11 +181,11 @@ var Recv = function () {
       _qrBackgroundTimer = null;
     }
     if (!_qrScanningEnabled) return;
-    _qrBackgroundTimer = setTimeout(_runQRScanBackground, typeof delay === 'number' ? delay : 800);
+    _qrBackgroundTimer = setTimeout(_runQRScanBackground, typeof delay === 'number' ? delay : 380);
   }
 
   function _startQRBackgroundScanner() {
-    _scheduleNextQRScan(800);
+    _scheduleNextQRScan(400);
   }
 
   async function _runQRScanBackground() {
@@ -218,7 +219,7 @@ var Recv = function () {
     } catch (e) {
       console.warn("Background QR scan error:", e);
     } finally {
-      _scheduleNextQRScan(800);
+      _scheduleNextQRScan(380);
     }
   }
 
@@ -1063,77 +1064,93 @@ var Recv = function () {
 
       try {
         let resultText = null;
+        const tick = _qrScanTick++;
 
         const srcEl = _video;
         const srcW = _video.videoWidth || 640;
         const srcH = _video.videoHeight || 480;
 
-        if (typeof createImageBitmap === 'function') {
-          let bitmap = null;
+        // Compute viewfinder center-square crop (matching visible preview + software zoom)
+        // Every 6th tick, scan the full 16:9 frame in case the QR is slightly off-center
+        const useFullFrame = (tick % 6 === 5);
+        let sx = 0, sy = 0, sw = srcW, sh = srcH;
+        if (!useFullFrame) {
+          const baseDim = Math.min(srcW, srcH);
+          const zoom = (!_hasHardwareZoom && _currentZoom > 1.0) ? _currentZoom : 1.0;
+          const cropDim = Math.max(120, Math.round(baseDim / zoom));
+          sx = Math.round((srcW - cropDim) / 2);
+          sy = Math.round((srcH - cropDim) / 2);
+          sw = cropDim;
+          sh = cropDim;
+        }
+
+        // 1. Native BarcodeDetector at full native crop resolution (no downscale blur!)
+        if (_barcodeDetector) {
+          let nativeBitmap = null;
           try {
-            const targetW = Math.min(srcW, 400);
-            const targetH = Math.round(targetW * (srcH / srcW));
-
-            bitmap = await createImageBitmap(srcEl, 0, 0, srcW, srcH, {
-              resizeWidth: targetW,
-              resizeHeight: targetH
-            }).catch(() => createImageBitmap(srcEl));
-
-            if (_barcodeDetector && bitmap) {
-              try {
-                const barcodes = await _barcodeDetector.detect(bitmap);
-                if (barcodes && barcodes.length > 0 && barcodes[0].rawValue) {
-                  resultText = barcodes[0].rawValue;
-                }
-              } catch (e) {
-                try {
-                  const b2 = await _barcodeDetector.detect(srcEl);
-                  if (b2 && b2.length > 0 && b2[0].rawValue) {
-                    resultText = b2[0].rawValue;
-                  }
-                } catch (err2) {
-                  _barcodeDetector = null;
-                }
-              }
+            if (typeof createImageBitmap === 'function') {
+              nativeBitmap = await createImageBitmap(srcEl, sx, sy, sw, sh).catch(() => null);
             }
-
-            if (!resultText && typeof jsQR !== 'undefined') {
-              const drawSource = bitmap || srcEl;
-              if (drawSource) {
-                if (!_qrCanvas) {
-                  _qrCanvas = (typeof OffscreenCanvas !== 'undefined')
-                    ? new OffscreenCanvas(targetW, targetH)
-                    : document.createElement('canvas');
-                  _qrCtx = _qrCanvas.getContext('2d', { willReadFrequently: true });
-                }
-                if (_qrCanvas.width !== targetW || _qrCanvas.height !== targetH) {
-                  _qrCanvas.width = targetW;
-                  _qrCanvas.height = targetH;
-                }
-
-                _qrCtx.drawImage(drawSource, 0, 0, targetW, targetH);
-                const imgData = _qrCtx.getImageData(0, 0, targetW, targetH);
-                const code = jsQR(imgData.data, targetW, targetH, {
-                  inversionAttempts: "dontInvert"
-                });
-                if (code && code.data) {
-                  resultText = code.data;
-                }
-              }
-            }
-          } finally {
-            if (bitmap && typeof bitmap.close === 'function') {
-              bitmap.close();
-            }
-          }
-        } else if (_barcodeDetector) {
-          try {
-            const barcodes = await _barcodeDetector.detect(_video);
+            const barcodes = await _barcodeDetector.detect(nativeBitmap || srcEl);
             if (barcodes && barcodes.length > 0 && barcodes[0].rawValue) {
               resultText = barcodes[0].rawValue;
             }
           } catch (e) {
-            _barcodeDetector = null;
+            try {
+              const b2 = await _barcodeDetector.detect(srcEl);
+              if (b2 && b2.length > 0 && b2[0].rawValue) {
+                resultText = b2[0].rawValue;
+              }
+            } catch (err2) {
+              _barcodeDetector = null;
+            }
+          } finally {
+            if (nativeBitmap && typeof nativeBitmap.close === 'function') {
+              nativeBitmap.close();
+            }
+          }
+        }
+
+        // 2. High-density multi-scale jsQR fallback (breaks sub-pixel aliasing on Version 25-40 dense QR codes up to 2,953 bytes)
+        if (!resultText && typeof jsQR !== 'undefined') {
+          const scaleSchedule = [800, 640, 1080, 560, 960, 720];
+          let targetW, targetH;
+          if (useFullFrame) {
+            targetW = Math.min(sw, 960);
+            targetH = Math.round(targetW * (sh / sw));
+          } else {
+            const desired = scaleSchedule[tick % scaleSchedule.length];
+            targetW = desired;
+            targetH = desired;
+          }
+
+          if (!_qrCanvas) {
+            _qrCanvas = (typeof OffscreenCanvas !== 'undefined')
+              ? new OffscreenCanvas(targetW, targetH)
+              : document.createElement('canvas');
+            _qrCtx = _qrCanvas.getContext('2d', { willReadFrequently: true });
+          }
+          if (_qrCanvas.width !== targetW || _qrCanvas.height !== targetH) {
+            _qrCanvas.width = targetW;
+            _qrCanvas.height = targetH;
+          }
+
+          // Periodically apply contrast boost to cut screen glare on dense QR codes
+          const boostContrast = (tick % 3 === 2);
+          if ('filter' in _qrCtx) {
+            _qrCtx.filter = boostContrast ? 'contrast(1.35)' : 'none';
+          }
+          _qrCtx.drawImage(srcEl, sx, sy, sw, sh, 0, 0, targetW, targetH);
+          if ('filter' in _qrCtx && boostContrast) {
+            _qrCtx.filter = 'none';
+          }
+
+          const imgData = _qrCtx.getImageData(0, 0, targetW, targetH);
+          const code = jsQR(imgData.data, targetW, targetH, {
+            inversionAttempts: (tick % 4 === 3) ? "attemptBoth" : "dontInvert"
+          });
+          if (code && code.data) {
+            resultText = code.data;
           }
         }
 
