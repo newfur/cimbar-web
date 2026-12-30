@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="docs/logo.png" width="128" alt="Cimbar Logo" />
+</p>
+
 # QR Code Transfer Hub (Cimbar-Web) 🌈
 
 *[Read this in Simplified Chinese (简体中文) 🇨🇳](./README_zh-CN.md)*
